@@ -20,7 +20,7 @@ const stamp = (ms) =>
     minute: '2-digit',
     hour12: false,
   })
-async function request(url, method, key, { data, caller, signal, proof } = {}) {
+async function request(url, method, key, { data, caller, signal, proof, owner } = {}) {
   const res = await fetch(url, {
     method,
     signal,
@@ -29,6 +29,7 @@ async function request(url, method, key, { data, caller, signal, proof } = {}) {
     credentials: site ? 'same-origin' : 'omit',
     headers: {
       ...client,
+      ...(owner ? { 'X-TestDock-Mode': 'owner' } : {}),
       ...(proof ? { 'X-TestDock-Challenge': proof } : {}),
       ...(key
         ? { ...auth(key), ...(caller && { 'X-Mock-Caller': caller }) }
@@ -50,7 +51,27 @@ async function request(url, method, key, { data, caller, signal, proof } = {}) {
 }
 
 export function useHttp(scene, index, run, restore, remote) {
-  const { ask, toast } = useContext(Session)
+  const { ask, toast, owner, setOwner } = useContext(Session)
+  useEffect(() => {
+    if (import.meta.env.MODE !== 'public-site' || !remote) return
+    let current = true
+    const check = async () => {
+      try {
+        const res = await fetch('/auth/owner', { cache: 'no-store' })
+        const state = res.ok && (await res.json())
+        if (current) setOwner(!!state.owner)
+      } catch {
+        if (current) setOwner(false)
+      }
+    }
+    const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('testdock-session')
+    channel?.addEventListener('message', check)
+    check()
+    return () => {
+      current = false
+      channel?.close()
+    }
+  }, [remote, setOwner])
   const [links, setLinks] = useState({})
   const [busy, setBusy] = useState('')
   const [messages, setMessages] = useState({})
@@ -59,7 +80,14 @@ export function useHttp(scene, index, run, restore, remote) {
   const [offline, setOffline] = useState(false)
   const [now, tick] = useState(Date.now)
   const key = index + '-' + scene.run
-  const link = links[key]
+  useEffect(() => {
+    if (!owner)
+      setLinks((prev) => Object.fromEntries(Object.entries(prev).filter(([, entry]) => !entry?.owner)))
+    setUsage(null)
+    setOffline(false)
+    setHealth('')
+  }, [owner])
+  const link = links[key]?.owner && !owner ? null : links[key]
   const expired = link && link.expires <= now
   useEffect(() => {
     tick(Date.now())
@@ -72,9 +100,10 @@ export function useHttp(scene, index, run, restore, remote) {
     const timer = setTimeout(() => setUsage(null), Math.max(0, usage.reset - Date.now()))
     return () => clearTimeout(timer)
   }, [usage?.reset])
-  const exhausted = usage && usage.used >= usage.limit
-  const conserve = usage && usage.used * 100 >= usage.limit * 95
-  const limit = link?.logs.at(-1)?.seq === callLimit
+  const metered = usage && !usage.owner && !(link?.owner || (!link && owner))
+  const exhausted = metered && usage.used >= usage.limit
+  const conserve = metered && usage.used * 100 >= usage.limit * 95
+  const limit = !link?.owner && link?.logs.at(-1)?.seq === callLimit
   const patch = (value, target = key) => setLinks((prev) => ({ ...prev, [target]: value }))
   const message = (text) => setMessages((prev) => ({ ...prev, [key]: text }))
   const watch = useWatch(
@@ -113,7 +142,7 @@ export function useHttp(scene, index, run, restore, remote) {
     if (signal?.aborted) return
     setUsage(delta.usage)
     const retained = link.logs.filter((x) => x.at > delta.cutoff)
-    const logs = retained.concat(delta.logs)
+    const logs = retained.concat(delta.logs).slice(-100)
     const checked = Date.now()
     setLinks((previous) => {
       const current = previous[key]
@@ -121,7 +150,7 @@ export function useHttp(scene, index, run, restore, remote) {
       // A reader can select an older response while the request is in flight.
       const chosen = current.logs[current.selection]
       const keep = signal || current.selection !== link.selection
-      const selection = keep && chosen && chosen.at > delta.cutoff ? retained.indexOf(chosen) : undefined
+      const selection = keep && chosen && logs.includes(chosen) ? logs.indexOf(chosen) : undefined
       return { ...previous, [key]: { ...current, logs, selection, paused: delta.paused, checked } }
     })
     message('')
@@ -144,13 +173,17 @@ export function useHttp(scene, index, run, restore, remote) {
         '确认暂停',
       )
   }
-  function create(proof) {
+  function create(proof, hours) {
     const { method, path } = scene
     const tooBig = run.steps.findIndex((x) => new TextEncoder().encode(x.body).length > bodyLimit)
     if (tooBig >= 0) return message('步骤 ' + (tooBig + 1) + ' 的响应超过 64 KiB。请缩小正文或使用本地模拟。')
     const submit = () =>
       execute('创建中…', async () => {
-        const created = await request(api, 'POST', null, { proof, data: { method, path, steps: run.steps } })
+        const created = await request(api, 'POST', null, {
+          proof,
+          owner,
+          data: { method, path, steps: run.steps, hours },
+        })
         setUsage(created.usage)
         patch({ ...created, checked: Date.now() })
       })
@@ -222,6 +255,7 @@ export function useHttp(scene, index, run, restore, remote) {
           id,
           manager,
           caller,
+          owner: value.owner,
           paused: value.paused,
           logs: value.logs,
           expires: value.expires,
@@ -236,6 +270,7 @@ export function useHttp(scene, index, run, restore, remote) {
     link,
     expired,
     limit,
+    owner,
     usage,
     exhausted,
     conserve,
@@ -248,7 +283,11 @@ export function useHttp(scene, index, run, restore, remote) {
         setOffline(false)
         setUsage(info.usage)
         setHealth(
-          (info.overdue ? '清理任务延迟，请检查云端服务' : '服务可用，未发现超期积压') +
+          (info.overdue
+            ? '清理任务延迟，请检查云端服务'
+            : info.publicPaused
+              ? '公共 Mock 已暂停，站长服务独立运行'
+              : '服务可用，未发现超期积压') +
             ' · ' +
             stamp(Date.now()),
         )
@@ -282,7 +321,12 @@ export function HttpPanel({ http, scene }) {
   }
   return (
     <div className="http-panel">
-      {verify && <CreateDialog close={() => setVerify(false)} submit={http.create} />}
+      {verify &&
+        (http.owner ? (
+          <OwnerCreate close={() => setVerify(false)} submit={http.create} />
+        ) : (
+          <CreateDialog close={() => setVerify(false)} submit={http.create} />
+        ))}
       {!link ? (
         <>
           <div className="url">
@@ -292,10 +336,12 @@ export function HttpPanel({ http, scene }) {
           </div>
           <div className="between http-info">
             <div>
-              <b>{cloudOrigin ? '云端联调 · Cloudflare' : '本机联调'}</b>
+              <b>{http.owner ? '站长专属 · 独立计量' : cloudOrigin ? '云端联调 · Cloudflare' : '本机联调'}</b>
               <p>
-                {cloudOrigin ? '公网调用需携带密钥。' : '仅本机程序可调用。'}有效期 24 小时，每轮 100
-                次，每步正文最多 64 KiB。
+                {http.owner
+                  ? '有效期可选 1–168 小时，无累计调用上限。保留最近 100 条记录。'
+                  : (cloudOrigin ? '公网调用需携带密钥。' : '仅本机程序可调用。') +
+                    '有效期 24 小时，每轮 100 次，每步正文最多 64 KiB。'}
               </p>
             </div>
             <div className="actions">
@@ -338,9 +384,11 @@ export function HttpPanel({ http, scene }) {
                     ? '已暂停调用'
                     : limit
                       ? '次数已用完'
-                      : '剩余 ' + (callLimit - count) + ' 次'}
+                      : link.owner
+                        ? '站长地址 · 已调用 ' + count + ' 次'
+                        : '剩余 ' + (callLimit - count) + ' 次'}
               </b>
-              <meter min="0" max={callLimit} value={callLimit - count} aria-label="剩余次数" />
+              {!link.owner && <meter min="0" max={callLimit} value={callLimit - count} aria-label="剩余次数" />}
               <small>{stamp(link.expires)} 到期</small>
             </div>
             <div className="actions">
@@ -384,10 +432,21 @@ export function HttpPanel({ http, scene }) {
           <span role="status">{http.health || '手动查看当日用量与清理状态'}</span>
         </div>
       )}
-      {usage && (
+      {usage?.owner && http.owner && (
+        <div className="service-budget">
+          <b>站长今日用量 {usage.used}</b>
+          <span>
+            已创建 {usage.created} 个 · 调用 {usage.called} 次
+          </span>
+          <a href="/owner" target="_blank" rel="noopener noreferrer">
+            站长控制台 ↗
+          </a>
+        </div>
+      )}
+      {usage && !usage.owner && (
         <div className={'service-budget' + (http.exhausted ? ' exhausted' : '')}>
           <span>
-            今日服务用量{' '}
+            {http.owner ? '公共服务今日用量' : '今日服务用量'}{' '}
             <b>
               {usage.used.toLocaleString('en-US')} / {usage.limit.toLocaleString('en-US')}
             </b>
@@ -401,7 +460,7 @@ export function HttpPanel({ http, scene }) {
               次。按最近一次查询显示本站用量。暂停、恢复调用和停用不扣日预算。
             </p>
           </details>
-          {budgetWarning(usage) && <strong role="status">{budgetWarning(usage)}</strong>}
+          {!http.owner && budgetWarning(usage) && <strong role="status">{budgetWarning(usage)}</strong>}
         </div>
       )}
       {error && !recovering && <Alert>{error}</Alert>}
@@ -510,6 +569,49 @@ export function WatchBar({ http }) {
         </div>
       )}
     </div>
+  )
+}
+
+function OwnerCreate({ close, submit }) {
+  const [hours, set] = useState('24')
+  return (
+    <Dialog title="创建站长地址" close={close}>
+      <form
+        className="owner-create"
+        onSubmit={(e) => {
+          e.preventDefault()
+          close()
+          submit(undefined, Number(hours))
+        }}
+      >
+        <p>
+          方法、路径和响应规则将上传至 Cloudflare D1。仅使用合成数据。持调用密钥者可从公网调用并消耗站长资源。
+        </p>
+        <label>
+          有效期（小时）
+          <input
+            type="number"
+            min="1"
+            max="168"
+            step="1"
+            required
+            value={hours}
+            onChange={(e) => set(e.target.value)}
+          />
+        </label>
+        <div className="cloud-terms">1–168 小时 · 独立计量 · 免人机验证</div>
+        <p>
+          不设累计调用上限，短时限流和平台额度仍生效。仅保留最近 100 条调用记录，最长 7 天。规则到期 7
+          天后清理。
+        </p>
+        <div className="end">
+          <B on={close}>取消</B>
+          <B type="submit" c="primary">
+            确认创建
+          </B>
+        </div>
+      </form>
+    </Dialog>
   )
 }
 

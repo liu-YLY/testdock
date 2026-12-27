@@ -23,7 +23,7 @@ export async function logout() {
   location.replace('/unlock')
 }
 
-export function SiteSession({ locked, setLocked }) {
+export function SiteSession({ locked, setLocked, setOwner }) {
   const dialog = useRef(null)
   const retry = useRef(null)
   const [notice, setNotice] = useState('')
@@ -41,7 +41,7 @@ export function SiteSession({ locked, setLocked }) {
       const attempt = ++generation
       try {
         const res = await fetch('/auth/session', { cache: 'no-store', redirect: 'error' })
-        const remaining = res.ok ? (await res.json()).remaining : 0
+        const { remaining, owner } = res.ok ? await res.json() : {}
         if (attempt !== generation) return
         if (!remaining) {
           lock()
@@ -49,6 +49,7 @@ export function SiteSession({ locked, setLocked }) {
           return
         }
         clearTimeout(timer)
+        setOwner(!!owner)
         deadline = Date.now() + remaining
         timer = setTimeout(lock, remaining)
         setNotice('')
@@ -83,7 +84,7 @@ export function SiteSession({ locked, setLocked }) {
       document.removeEventListener('visibilitychange', visibility)
       channel?.removeEventListener('message', onMessage)
     }
-  }, [setLocked])
+  }, [setLocked, setOwner])
   useEffect(() => {
     if (locked) dialog.current.showModal()
     else dialog.current.close()

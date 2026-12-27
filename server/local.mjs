@@ -48,8 +48,10 @@ export async function startMock(persist = false, budget = process.env.TESTDOCK_M
   })
   try {
     const db = await runtime.getD1Database('DB')
-    const schema = await readFile(new URL('./schema.sql', import.meta.url), 'utf8')
-    await db.exec(schema.replaceAll('\n', ' ').replaceAll(';', ';\n').trim())
+    for (const file of ['./schema.sql', './site/session.sql', './site/owner.sql']) {
+      const schema = await readFile(new URL(file, import.meta.url), 'utf8')
+      await db.exec(schema.replaceAll('\n', ' ').replaceAll(';', ';\n').trim())
+    }
     const worker = await runtime.getWorker()
     const clean = () => worker.scheduled({ cron: '0 * * * *' })
     await clean()

@@ -567,3 +567,19 @@
   color: var(--ink);
   margin-right: 8px;
 }
+
+.owner-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--green);
+  background: var(--wash);
+  border-radius: 10px;
+  text-decoration: none;
+  padding: 10px 12px;
+  margin: 4px 10px;
+  font-size: 13px;
+}
+.owner-nav span {
+  font-weight: 700;
+}

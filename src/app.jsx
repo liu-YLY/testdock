@@ -84,6 +84,7 @@ function WebhookLink({ onClick }) {
 }
 function App() {
   const [locked, setLocked] = use(false)
+  const [owner, setOwner] = use(false)
   const appearance = useTheme()
   const [shortcuts, setShortcuts] = usePreference('shortcuts', defaults)
   const route = () => {
@@ -261,6 +262,8 @@ function App() {
     go(k)
   }
   const session = {
+    owner,
+    setOwner,
     appearance,
     shortcuts,
     setShortcuts,
@@ -333,6 +336,11 @@ function App() {
           </>
         )}
       </div>
+      {owner && !locked && (
+        <a href="/owner" className="owner-nav" target="_blank" rel="noopener noreferrer">
+          <span>站长模式</span>管理 ↗
+        </a>
+      )}
       {restricted && (
         <button
           className="site-exit"
@@ -537,6 +545,9 @@ function App() {
                 <h3>更新日志</h3>
                 <ul className="td-history">
                   <li>
+                    <b>1.0.6</b> 站长地址独立计量，公共服务暂停时本地模拟仍可用。
+                  </li>
+                  <li>
                     <b>1.0.5</b> 增加发布前检查、异常提示与服务监测。
                   </li>
                   <li>
@@ -592,7 +603,7 @@ function App() {
           </Dialog>
         )}
       </div>
-      {restricted && <SiteSession locked={locked} setLocked={setLocked} />}
+      {restricted && <SiteSession locked={locked} setLocked={setLocked} setOwner={setOwner} />}
     </Session.Provider>
   )
 }

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>站长控制台 · 测栈 TestDock</title>
+    <link rel="icon" href="/icon.svg" />
+    <link rel="stylesheet" href="/owner.css" />
+    <script src="/owner.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <a href="/"><img src="/icon.svg" alt="" width="30" height="30" />测栈 TestDock</a
+      ><a href="/">返回工具箱 ↗</a>
+    </header>
+    <main>
+      <p id="notice" role="alert">正在检查会话…</p>
+      <section id="login" hidden>
+        <div class="eyebrow">TESTDOCK　/　OWNER</div>
+        <h1>站长登录</h1>
+        <p>仅限站长本人使用。请使用独立的站长口令。</p>
+        <form method="post" action="/auth/owner/login">
+          <input type="text" name="username" value="TestDock 站长" autocomplete="username" hidden />
+          <label for="owner-key">站长口令</label>
+          <input
+            type="password"
+            name="password"
+            id="owner-key"
+            autocomplete="current-password"
+            maxlength="128"
+            required
+            placeholder="输入站长口令"
+          />
+          <button class="primary" type="submit">登录站长模式 →</button>
+        </form>
+        <small>登录在本浏览器有效 7 天，请勿在共享设备上使用。</small>
+      </section>
+      <section id="panel" hidden>
+        <div class="row">
+          <h1>站长控制台</h1>
+          <button id="refresh">刷新用量</button>
+        </div>
+        <p id="expiry"></p>
+        <article class="account">
+          <div class="row">
+            <h2>站长专属</h2>
+            <a class="primary" href="/#mock">进入接口模拟 →</a>
+          </div>
+          <div class="metrics">
+            <div>今日创建<b id="created">—</b></div>
+            <div>今日调用<b id="called">—</b></div>
+            <div>今日读取<b id="reads">—</b></div>
+            <div>有效地址<b id="active">—</b></div>
+          </div>
+          <p>独立计量，免人机验证。无每日业务上限或单地址累计调用上限，仍受短时限流和平台额度保护。</p>
+        </article>
+        <article>
+          <div class="row">
+            <h2>公共 Mock</h2>
+            <strong id="status"></strong>
+          </div>
+          <div class="metrics public">
+            <div>今日业务用量<b id="publicUsed">—</b></div>
+            <div>今日创建<b id="publicCreated">—</b></div>
+          </div>
+          <p>暂停后停止普通地址的创建、读取和调用。仍能暂停或删除地址。站长地址和本地工具可继续使用。</p>
+          <button id="toggle"></button>
+        </article>
+        <div class="row"><small id="time"></small><button id="logout">退出站长模式</button></div>
+      </section>
+      <button id="retry" hidden>重新检查</button>
+    </main>
+    <dialog>
+      <h2 id="action"></h2>
+      <p id="detail"></p>
+      <div class="row"><button id="cancel">取消</button><button id="apply" class="primary">确认</button></div>
+    </dialog>
+  </body>
+</html>

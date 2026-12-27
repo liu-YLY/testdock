@@ -17,7 +17,9 @@ export class MockCleanup {
   async alarm() {
     await cleanup(this.db)
     const remaining = await this.db
-      .prepare('SELECT 1 FROM mocks UNION ALL SELECT 1 FROM usage_daily LIMIT 1')
+      .prepare(
+        'SELECT 1 FROM mocks UNION ALL SELECT 1 FROM usage_daily UNION ALL SELECT 1 FROM owner_daily LIMIT 1',
+      )
       .first()
     if (remaining) await this.storage.setAlarm(Date.now() + 3_600_000)
   }

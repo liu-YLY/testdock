@@ -22,6 +22,7 @@ function limited(error, seconds, usage) {
   )
 }
 function exhausted(usage) {
+  if (usage.paused) return error(503, '公共 Mock 已暂停，仍可暂停、停用地址或使用本地模拟。')
   return limited(
     usage.used >= usage.limit
       ? '今日服务预算已用完，UTC 零点重置。本地模拟仍可用。'
@@ -30,7 +31,7 @@ function exhausted(usage) {
     usage,
   )
 }
-async function create(req, env) {
+async function create(req, env, owner) {
   const db = env.DB
   if (req.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return error(415, '请提交 JSON')
   const max = 420000 // 3 × 64 KiB, including JSON string escaping and metadata
@@ -44,7 +45,9 @@ async function create(req, env) {
   }
   const parsed = parseStrictJson(await new Blob(chunks).text())
   if (!parsed.ok) return error(400, '配置格式有误')
-  const { method, path, steps } = parsed.value ?? {}
+  const { method, path, steps, hours = 24 } = parsed.value ?? {}
+  if (owner && (!Number.isInteger(hours) || hours < 1 || hours > 168))
+    return error(400, '站长地址有效期应为 1–168 小时')
   if (!['GET', 'POST'].includes(method) || typeof path !== 'string' || !/^\/[a-zA-Z0-9_/-]{1,255}$/.test(path))
     return error(400, '请检查请求方法和路径')
   if (!Array.isArray(steps) || !steps.length || steps.length > 3) return error(400, '请设置 1–3 个步骤')
@@ -65,23 +68,26 @@ async function create(req, env) {
     const alarm = env.CLEANUP.get(env.CLEANUP.idFromName('retention'))
     await alarm.fetch('https://cleanup.internal/')
   }
-  const usage = await reserve(env, true)
+  const usage = await reserve(env, true, owner)
   if (usage.blocked) return exhausted(usage)
   const id = crypto.randomUUID(),
     manager = secret(),
     caller = env.ALLOW_CREATE === 'cloud' ? env.CALL_PREFIX + secret().slice(32) : secret(),
-    expires = Date.now() + day
+    expires = Date.now() + (owner ? hours * 3600000 : day)
   const rules = steps.map(({ code, delay, body }) => ({ code, delay, body }))
-  await db
+  const insert = db
     .prepare('INSERT INTO mocks(id,manager,caller,method,path,steps,expires) VALUES(?,?,?,?,?,?,?)')
     .bind(id, await digest(manager), await digest(caller), method, path, JSON.stringify(rules), expires)
-    .run()
-  return reply(201, { id, manager, caller, expires, logs: [], paused: false, usage })
+  if (owner) await db.batch([insert, db.prepare('INSERT INTO owner_mocks(mock) VALUES (?)').bind(id)])
+  else await insert.run()
+  return reply(201, { id, owner, manager, caller, expires, logs: [], paused: false, usage })
 }
 
-async function manage(env, id, hash, req, params) {
+async function manage(env, id, hash, req, params, isOwner) {
   const { method } = req
   const db = env.DB
+  const owner = !!(await db.prepare('SELECT mock FROM owner_mocks WHERE mock=?').bind(id).first())
+  if (owner && !isOwner) return denied()
   if (method === 'DELETE') {
     const deleted = await db
       .prepare('DELETE FROM mocks WHERE id=? AND manager=? RETURNING id')
@@ -103,7 +109,12 @@ async function manage(env, id, hash, req, params) {
     return reply(200, { paused: state === 'paused' })
   }
   const after = params.get('after')
-  if (after !== null && (!/^(0|[1-9]\d*)$/.test(after) || Number(after) > callLimit))
+  if (
+    after !== null &&
+    (!/^(0|[1-9]\d*)$/.test(after) ||
+      !Number.isSafeInteger(Number(after)) ||
+      (!owner && Number(after) > callLimit))
+  )
     return error(400, '调用序号有误')
   const cutoff = Date.now() - 7 * day
   const columns = after === null ? 'method,path,steps,expires,caller,' : ''
@@ -117,13 +128,13 @@ async function manage(env, id, hash, req, params) {
   if (!row) return denied()
   const callerKey = req.headers.get('X-Mock-Caller')
   if (callerKey && (await digest(callerKey)) !== row.caller) return denied()
-  const usage = await reserve(env)
+  const usage = await reserve(env, false, owner)
   if (usage.blocked) return exhausted(usage)
   const { results } = await db
     .prepare('SELECT seq,at FROM calls WHERE mock=? AND seq>? AND at>? ORDER BY seq')
     .bind(id, Number(after), cutoff)
     .all()
-  const data = { paused: !!row.paused, logs: results, cutoff, usage }
+  const data = { owner, paused: !!row.paused, logs: results, cutoff, usage }
   if (after === null)
     Object.assign(data, {
       method: row.method,
@@ -138,7 +149,7 @@ async function invoke(env, id, hash, path, method) {
   const db = env.DB
   const rule = await db
     .prepare(
-      `SELECT steps,expires,method,EXISTS(SELECT 1 FROM paused WHERE mock=id) AS paused,
+      `SELECT steps,expires,method,EXISTS(SELECT 1 FROM owner_mocks WHERE mock=id) AS owner,EXISTS(SELECT 1 FROM paused WHERE mock=id) AS paused,
       EXISTS(SELECT 1 FROM calls WHERE mock=id AND seq=?) AS ended
       FROM mocks WHERE id=? AND caller=? AND path=?`,
     )
@@ -149,11 +160,11 @@ async function invoke(env, id, hash, path, method) {
   const now = Date.now()
   if (rule.expires <= now) return error(410, '地址已过期')
   if (rule.paused) return error(423, '地址已暂停，请联系管理者恢复')
-  if (rule.ended) return error(429, '本轮次数已用完')
-  const usage = await reserve(env)
+  if (!rule.owner && rule.ended) return error(429, '本轮次数已用完')
+  const usage = await reserve(env, false, !!rule.owner, true)
   if (usage.blocked) return exhausted(usage)
   // Allocate and log in one statement. Failed authentication and rejected calls never advance a step.
-  const hit = await db
+  const allocate = db
     .prepare(
       `INSERT INTO calls(mock,seq,at)
     SELECT id, next, stamp FROM mocks CROSS JOIN
@@ -163,11 +174,21 @@ async function invoke(env, id, hash, path, method) {
       AND NOT EXISTS(SELECT 1 FROM calls WHERE mock=id AND seq=next-30 AND at>stamp-10000)
     RETURNING seq`,
     )
-    .bind(id, id, callLimit)
-    .first()
+    .bind(id, id, rule.owner ? Number.MAX_SAFE_INTEGER : callLimit)
+  // Keep a rolling window without resetting the sequence or the burst limit.
+  const hit = rule.owner
+    ? (
+        await db.batch([
+          allocate,
+          db
+            .prepare('DELETE FROM calls WHERE mock=? AND seq <= (SELECT max(seq)-100 FROM calls WHERE mock=?)')
+            .bind(id, id),
+        ])
+      )[0].results[0]
+    : await allocate.first()
   if (!hit) {
     const last = await db.prepare('SELECT max(seq) AS seq FROM calls WHERE mock=?').bind(id).first()
-    if (last.seq >= 30 && last.seq < callLimit) return limited('调用过于频繁，请稍后重试', 10)
+    if (last.seq >= 30 && (rule.owner || last.seq < callLimit)) return limited('调用过于频繁，请稍后重试', 10)
     return error(429, '本轮已结束或次数已用完')
   }
   const steps = JSON.parse(rule.steps)
@@ -182,6 +203,7 @@ async function invoke(env, id, hash, path, method) {
 export async function cleanup(db, now = Date.now()) {
   const cutoff = now - 7 * day
   await db.batch([
+    db.prepare('DELETE FROM owner_daily WHERE day<?').bind(Math.floor(cutoff / day)),
     db.prepare('DELETE FROM usage_daily WHERE day<?').bind(Math.floor(cutoff / day)),
     db.prepare('DELETE FROM calls WHERE at<=?').bind(cutoff),
     db.prepare('DELETE FROM mocks WHERE expires<=?').bind(cutoff),
@@ -201,6 +223,16 @@ export default {
       } else if (!url.pathname.startsWith('/m/')) return denied()
     } else if (env.ALLOW_CREATE !== 'local' || !['127.0.0.1', 'localhost'].includes(url.hostname))
       return denied()
+    // Only the authenticated Web service can supply this live session reference.
+    const ownerDigest = cloud && url.pathname.startsWith('/api/mock') && req.headers.get('X-TestDock-Owner')
+    const owner =
+      !!ownerDigest &&
+      !!(await env.DB.prepare(
+        'SELECT 1 FROM owner_sessions JOIN site_sessions USING(digest) WHERE digest=? AND expires>?',
+      )
+        .bind(ownerDigest, Date.now())
+        .first())
+    if (ownerDigest && !owner) return denied()
     const origin = req.headers.get('origin')
     if (origin && origin !== url.origin) return denied()
     const paused = cloud && env.MOCK_DISABLED === '1'
@@ -210,7 +242,7 @@ export default {
       !(req.method === 'PATCH' && url.searchParams.get('state') === 'paused')
     )
       return error(503, '云端 Mock 已暂停，仍可停用地址或使用本地模拟。')
-    if (!(await env.TRAFFIC_LIMIT.limit({ key: 'mock' })).success)
+    if (!(await env.TRAFFIC_LIMIT.limit({ key: owner ? 'owner' : 'mock' })).success)
       return limited('请求过于频繁，请稍后重试', 10)
     if (!Number.isSafeInteger(Number(env.MOCK_BUDGET)) || Number(env.MOCK_BUDGET) < 1)
       return error(503, '服务预算配置无效')
@@ -219,6 +251,7 @@ export default {
       const today = Math.floor(Date.now() / day)
       const stats = await env.DB.prepare(
         `SELECT
+        EXISTS(SELECT 1 FROM public_pause) AS paused,
         COALESCE((SELECT used FROM usage_daily WHERE day=?),0) AS used,
         COALESCE((SELECT created FROM usage_daily WHERE day=?),0) AS created,
         EXISTS(SELECT 1 FROM mocks WHERE expires<=?) OR EXISTS(SELECT 1 FROM calls WHERE at<=?)
@@ -234,12 +267,13 @@ export default {
           reset: (today + 1) * day,
         },
         overdue: !!stats.overdue,
+        publicPaused: !!stats.paused,
       })
     }
-    if (url.pathname === '/api/mock' && req.method === 'POST') {
-      if (!(await env.CREATE_LIMIT.limit({ key: 'create' })).success)
+    if (url.pathname === (owner ? '/api/mock/owner' : '/api/mock') && req.method === 'POST') {
+      if (!(await env.CREATE_LIMIT.limit({ key: owner ? 'owner' : 'create' })).success)
         return limited('创建过于频繁，请稍后重试', 60)
-      return create(req, env)
+      return create(req, env, owner)
     }
     const key = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.get('Authorization'))
     if (!key) return denied()
@@ -251,7 +285,7 @@ export default {
       const limiter = req.method === 'GET' ? env.READ_LIMIT : env.CONTROL_LIMIT
       if (!(await limiter.limit({ key: admin[1] + ':' + hash })).success)
         return limited('管理请求过于频繁，请稍后重试', 60)
-      return manage(env, admin[1], hash, req, url.searchParams)
+      return manage(env, admin[1], hash, req, url.searchParams, owner)
     }
     const call = /^\/m\/([0-9a-f-]{36})(\/.+)$/.exec(url.pathname)
     if (cloud && !key[1].startsWith(env.CALL_PREFIX)) return denied()

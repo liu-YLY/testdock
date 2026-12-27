@@ -12,15 +12,39 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const ctx = await browser.newContext()
   const p = await ctx.newPage()
-  let valid = false,
+  let owner = false,
+    paused = false,
+    valid = false,
     reads = 0
   await ctx.route('**/*', (route) => {
     const url = new URL(route.request().url())
     if (url.origin !== base) return route.abort()
     if (url.pathname === '/auth/session') {
       reads++
-      return route.fulfill(valid ? { json: { remaining: 28800000 } } : { status: 401, json: {} })
+      return route.fulfill(valid ? { json: { owner, remaining: 28800000 } } : { status: 401, json: {} })
     }
+    if (url.pathname === '/auth/owner/login' || url.pathname === '/auth/owner/logout') {
+      owner = url.pathname.endsWith('/login')
+      return route.fulfill({ status: 204 })
+    }
+    if (url.pathname === '/auth/owner/public') {
+      paused = route.request().headers()['x-testdock-public'] === 'paused'
+      return route.fulfill({ status: 204 })
+    }
+    if (url.pathname.startsWith('/auth/owner'))
+      return route.fulfill({
+        json: {
+          owner,
+          paused,
+          created: 3,
+          called: 107,
+          used: 112,
+          publicUsed: 5000,
+          publicCreated: 100,
+          active: 2,
+          remaining: 604800000,
+        },
+      })
     return route.continue()
   })
   await p.goto(base + '/#format')
@@ -78,6 +102,55 @@ try {
   await button('本地模拟').click()
   assert.equal(await p.locator('iframe').count(), 0)
   console.log('PASS create disabled until verified, cancel, failure, quota and local fallback')
+  await tab.setViewportSize({ width: 360, height: 780 })
+  await tab.goto(base + '/owner.html')
+  const control = (name) => tab.getByRole('button', { name, exact: true })
+  await tab.locator('#owner-key').fill('synthetic')
+  await control('登录站长模式 →').click()
+  await control('暂停公共服务').waitFor()
+  assert.equal(await tab.locator('#reads').innerText(), '2')
+  assert(await tab.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await tab.screenshot({ path: 'preview/owner-mobile.png', fullPage: true })
+  await control('暂停公共服务').click()
+  await control('取消').click()
+  assert(!paused)
+  await control('暂停公共服务').click()
+  await control('确认').click()
+  await control('恢复公共服务').click()
+  await control('确认').click()
+  await control('暂停公共服务').waitFor()
+  assert(!paused)
+  await button('云端 Mock').click()
+  await p.getByText('站长专属 · 独立计量').waitFor()
+  await button('创建云端地址').click()
+  assert.equal(await p.locator('iframe').count(), 0)
+  const hours = p.getByRole('spinbutton')
+  await hours.fill('169')
+  await button('确认创建').click()
+  assert.equal(creates, 1)
+  await p.route('**/api/mock', (r) => {
+    assert.equal(r.request().headers()['x-testdock-mode'], 'owner')
+    assert.equal(r.request().postDataJSON().hours, 48)
+    return r.fulfill({
+      status: 201,
+      json: {
+        id: crypto.randomUUID(),
+        owner: true,
+        logs: [],
+        expires: Date.now() + 172800000,
+        usage: { used: 1, created: 1, called: 0, owner: true, limit: null, reset: Date.now() + 3600000 },
+      },
+    })
+  })
+  await hours.fill('48')
+  await button('确认创建').click()
+  await p.getByText('站长地址 · 已调用 0 次').waitFor()
+  await control('退出站长模式').click()
+  await p.getByText('未创建地址').waitFor()
+  assert.equal(await p.locator('.owner-nav').count(), 0)
+  console.log(
+    'PASS mobile console, pause confirmation, cross-tab role and creation after public budget exhausted',
+  )
   console.log('PASS locked tab, manual recheck, login broadcast and draft continuity')
 } finally {
   await browser.close()
