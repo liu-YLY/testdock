@@ -1,12 +1,13 @@
 {
   "name": "testdock",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.0.2",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:site": "node server/site/build.mjs",
     "preview": "vite preview",
     "preview:cloud": "node server/preview-cloud.mjs",
     "typecheck": "tsc --noEmit",
@@ -14,7 +15,7 @@
     "test:rollback": "node tests/rollback9.mjs",
     "test:idle": "node tests/idle9.mjs",
     "test:load": "node tests/load9.mjs",
-    "test": "node tests/mock-api.mjs && node tests/budget8.cjs && node tests/check.cjs"
+    "test": "node tests/site.mjs && node tests/mock-api.mjs && node tests/budget8.cjs && node tests/check.cjs"
   },
   "dependencies": {
     "@codemirror/lang-css": "^6.3.1",

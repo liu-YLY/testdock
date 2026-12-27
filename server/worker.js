@@ -207,6 +207,28 @@ export default {
       return limited('请求过于频繁，请稍后重试', 10)
     if (!Number.isSafeInteger(Number(env.MOCK_BUDGET)) || Number(env.MOCK_BUDGET) < 1)
       return error(503, '服务预算配置无效')
+    if (cloud && url.pathname === '/api/mock/status' && req.method === 'GET') {
+      if (!(await env.READ_LIMIT.limit({ key: 'status' })).success) return limited('请稍后再检查服务状态', 60)
+      const today = Math.floor(Date.now() / day)
+      const stats = await env.DB.prepare(
+        `SELECT
+        COALESCE((SELECT used FROM usage_daily WHERE day=?),0) AS used,
+        COALESCE((SELECT created FROM usage_daily WHERE day=?),0) AS created,
+        EXISTS(SELECT 1 FROM mocks WHERE expires<=?) OR EXISTS(SELECT 1 FROM calls WHERE at<=?)
+        OR EXISTS(SELECT 1 FROM usage_daily WHERE day<?) AS overdue`,
+      )
+        .bind(today, today, Date.now() - 7 * day - 7200000, Date.now() - 7 * day - 7200000, today - 8)
+        .first()
+      return reply(200, {
+        usage: {
+          used: stats.used,
+          created: stats.created,
+          limit: Number(env.MOCK_BUDGET),
+          reset: (today + 1) * day,
+        },
+        overdue: !!stats.overdue,
+      })
+    }
     if (url.pathname === '/api/mock' && req.method === 'POST') {
       if (!(await env.CREATE_LIMIT.limit({ key: 'create' })).success)
         return limited('创建过于频繁，请稍后重试', 60)

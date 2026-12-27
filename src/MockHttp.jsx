@@ -1,4 +1,5 @@
 import React, { useState, useContext, useEffect } from 'react'
+import { budgetWarning } from './serviceUsage'
 import { useWatch } from './useWatch'
 import { B, Copy, Dialog, Alert, Session, Select } from './shared'
 import { bodyLimit, callLimit } from './mockRules'
@@ -6,7 +7,8 @@ import './mock.css'
 
 export const cloudOrigin = import.meta.env.TESTDOCK_ORIGIN
 const api = '/api/mock'
-const client = cloudOrigin ? { 'X-TestDock-Client': 'preview' } : {}
+const site = import.meta.env.MODE === 'restricted'
+const client = cloudOrigin ? { 'X-TestDock-Client': site ? 'site' : 'preview' } : {}
 const auth = (key) => ({ Authorization: 'Bearer ' + key })
 const endpoint = (id, path) => (cloudOrigin || location.origin) + '/m/' + id + path
 const stamp = (ms) =>
@@ -23,7 +25,7 @@ async function request(url, method, key, { data, caller, signal } = {}) {
     signal,
     cache: 'no-store',
     redirect: 'error',
-    credentials: 'omit',
+    credentials: site ? 'same-origin' : 'omit',
     headers: {
       ...client,
       ...(key
@@ -32,6 +34,8 @@ async function request(url, method, key, { data, caller, signal } = {}) {
     },
     body: data && JSON.stringify(data),
   })
+  if (site && res.status === 403 && !res.headers.get('Content-Type')?.includes('application/json'))
+    throw Object.assign(Error('访问已受限，请在新标签页重新验证口令。'), { status: 403 })
   if (!res.ok && !res.headers.get('Content-Type')?.includes('application/json'))
     throw Object.assign(Error('服务不可用（HTTP ' + res.status + '），请稍后重试或切回本地模拟。'), {
       status: res.status,
@@ -49,6 +53,8 @@ export function useHttp(scene, index, run, restore, remote) {
   const [busy, setBusy] = useState('')
   const [messages, setMessages] = useState({})
   const [usage, setUsage] = useState(null)
+  const [health, setHealth] = useState('')
+  const [offline, setOffline] = useState(false)
   const [now, tick] = useState(Date.now)
   const key = index + '-' + scene.run
   const link = links[key]
@@ -65,12 +71,13 @@ export function useHttp(scene, index, run, restore, remote) {
     return () => clearTimeout(timer)
   }, [usage?.reset])
   const exhausted = usage && usage.used >= usage.limit
+  const conserve = usage && usage.used * 100 >= usage.limit * 95
   const limit = link?.logs.at(-1)?.seq === callLimit
   const patch = (value, target = key) => setLinks((prev) => ({ ...prev, [target]: value }))
   const message = (text) => setMessages((prev) => ({ ...prev, [key]: text }))
   const watch = useWatch(
     link?.id,
-    !!(remote && link && !expired && !limit && !link.paused && !exhausted),
+    !!(remote && link && !expired && !limit && !link.paused && !conserve && !offline),
     refresh,
     !!busy,
   )
@@ -81,9 +88,13 @@ export function useHttp(scene, index, run, restore, remote) {
     try {
       await fn()
     } catch (e) {
+      if (site && (e.status >= 500 || e instanceof TypeError)) {
+        setOffline(true)
+        setHealth('云端连接异常，请检查状态或切回本地模拟')
+      }
       if (e.usage) setUsage(e.usage)
       if (e.status) watch.stop()
-      message(e instanceof TypeError ? '无法连接 Mock 服务，请检查本机服务。' : e.message)
+      message(e instanceof TypeError ? '无法连接 Mock 服务，请检查网络或切回本地模拟。' : e.message)
     } finally {
       setBusy('')
     }
@@ -156,7 +167,7 @@ export function useHttp(scene, index, run, restore, remote) {
         method: scene.method,
         headers: { ...client, ...auth(link.caller) },
         cache: 'no-store',
-        credentials: 'omit',
+        credentials: site ? 'same-origin' : 'omit',
         redirect: 'error',
       })
       const seq = res.headers.get('X-Mock-Sequence')
@@ -221,6 +232,21 @@ export function useHttp(scene, index, run, restore, remote) {
     limit,
     usage,
     exhausted,
+    conserve,
+    offline,
+    health,
+    check: () =>
+      execute('检查中…', async () => {
+        setHealth('')
+        const info = await request(api + '/status', 'GET')
+        setOffline(false)
+        setUsage(info.usage)
+        setHealth(
+          (info.overdue ? '清理任务延迟，请检查云端服务' : '服务可用，未发现超期积压') +
+            ' · ' +
+            stamp(Date.now()),
+        )
+      }),
     watch,
     togglePause,
     busy,
@@ -275,7 +301,7 @@ export function HttpPanel({ http, scene }) {
               >
                 恢复地址
               </B>
-              <B c="primary" i="add" on={http.create} disabled={!!busy || !!http.exhausted}>
+              <B c="primary" i="add" on={http.create} disabled={!!busy || !!http.exhausted || http.offline}>
                 {busy || '创建云端地址'}
               </B>
             </div>
@@ -337,6 +363,14 @@ export function HttpPanel({ http, scene }) {
           </div>
         </>
       )}
+      {site && (
+        <div className="service-budget">
+          <B c="flat" on={http.check} disabled={!!busy || watch.reading}>
+            检查服务状态
+          </B>
+          <span role="status">{http.health || '手动查看当日用量与清理状态'}</span>
+        </div>
+      )}
       {usage && (
         <div className={'service-budget' + (http.exhausted ? ' exhausted' : '')}>
           <span>
@@ -354,10 +388,15 @@ export function HttpPanel({ http, scene }) {
               次。按最近一次查询显示本站用量。暂停、恢复调用和停用不扣日预算。
             </p>
           </details>
-          {http.exhausted && <strong>今日预算已用完，可切回本地模拟。</strong>}
+          {budgetWarning(usage) && <strong role="status">{budgetWarning(usage)}</strong>}
         </div>
       )}
       {error && !recovering && <Alert>{error}</Alert>}
+      {site && error?.includes('重新验证口令') && (
+        <a href="/unlock" target="_blank" rel="noopener noreferrer" className="underline">
+          重新验证后返回此页
+        </a>
+      )}
       {recovering && (
         <Dialog title="恢复 HTTP 地址" close={close}>
           <form
@@ -406,9 +445,13 @@ export function WatchBar({ http }) {
         ? '调用已暂停，恢复后可重新监听'
         : exhausted
           ? '服务预算已用完'
-          : !w.supported
-            ? '此浏览器不支持跨标签页协调，请手动刷新。'
-            : ''
+          : http.offline
+            ? '连接异常，已暂停监听。检查服务状态后可重新开启。'
+            : http.conserve
+              ? '为保留用量，自动监听已暂停，请手动刷新。'
+              : !w.supported
+                ? '此浏览器不支持跨标签页协调，请手动刷新。'
+                : ''
   return (
     <div className={'watch-bar ' + w.kind}>
       <div>

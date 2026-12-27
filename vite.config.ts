@@ -1,3 +1,4 @@
+import pkg from './package.json' with { type: 'json' }
 import { attachMock } from './server/plugin.mjs'
 import { defineConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
@@ -37,5 +38,5 @@ export default defineConfig({
       },
     },
   },
-  define: { global: 'globalThis' },
+  define: { 'import.meta.env.TESTDOCK_VERSION': JSON.stringify(pkg.version), global: 'globalThis' },
 })

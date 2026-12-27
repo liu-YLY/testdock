@@ -406,7 +406,12 @@ export default function Mock({ incoming, mark }) {
             !http.limit &&
             !link.paused &&
             !http.exhausted && (
-              <B c="primary" i="play" disabled={!!http.busy || http.watch.reading} on={http.test}>
+              <B
+                c="primary"
+                i="play"
+                disabled={!!http.busy || http.watch.reading || http.offline}
+                on={http.test}
+              >
                 {http.busy || '调用一次'}
               </B>
             )

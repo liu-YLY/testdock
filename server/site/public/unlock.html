@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="robots" content="noindex,nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <link rel="icon" href="data:," />
+    <title>验证访问权限 · 测栈 TestDock</title>
+    <link rel="stylesheet" href="/unlock.css" />
+    <script src="/unlock.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <div class="mark">
+        <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+          <rect width="36" height="36" rx="10" fill="#087b71" />
+          <path
+            d="m8 13 10-5 10 5-10 5zM8 18l10 5 10-5M8 23l10 5 10-5"
+            stroke="white"
+            fill="none"
+            stroke-width="2.2"
+            stroke-linejoin="round"
+            stroke-linecap="round"
+          /></svg
+        >测栈 TestDock
+      </div>
+      <h1>访问受限</h1>
+      <p>输入共享口令进入工具箱。验证后，这台设备的浏览器可访问 8 小时。</p>
+      <form>
+        <label for="pass">访问口令</label>
+        <input
+          id="pass"
+          type="password"
+          autocomplete="current-password"
+          required
+          autofocus
+          maxlength="128"
+          placeholder="输入或粘贴口令"
+        />
+        <button>进入工具箱 <span aria-hidden="true">→</span></button>
+        <p role="alert"></p>
+      </form>
+      <footer>仅限授权使用 · 请勿在共享设备保存口令</footer>
+    </main>
+  </body>
+</html>

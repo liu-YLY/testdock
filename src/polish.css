@@ -470,3 +470,22 @@
     }
   }
 }
+
+#root .site-exit {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 4px 12px;
+  padding: 10px 6px;
+  font-size: 12px;
+  color: var(--soft);
+  border-radius: 7px;
+}
+#root .site-exit span {
+  color: var(--accent);
+  font-weight: 600;
+}
+#root .site-exit:hover {
+  background: var(--wash);
+}

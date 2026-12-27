@@ -13,6 +13,14 @@ import React, { useState as use, useRef as ref, useEffect as effect } from 'reac
 import { I, B, Dialog, Tabs, Title, Find, ReturnLink, Mark, Session } from './shared'
 import { Toaster } from 'sonner'
 import { createRoot } from 'react-dom/client'
+const restricted = import.meta.env.MODE === 'restricted'
+const exitTabs =
+  restricted && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('testdock-exit') : null
+if (exitTabs) exitTabs.onmessage = () => location.replace('/unlock')
+if (restricted)
+  window.addEventListener('pageshow', (event) => {
+    if (event.persisted) location.reload()
+  })
 const Notice = React.lazy(() => import('./Notice'))
 function NativeTool({ id, incoming, mark }) {
   const View = details[id].component
@@ -330,6 +338,34 @@ function App() {
           </>
         )}
       </div>
+      {restricted && (
+        <button
+          className="site-exit"
+          onClick={() =>
+            ask(
+              '退出此浏览器中的工具箱？',
+              '其他已打开的工具箱标签页也会退出。未导出的草稿将丢失。云端地址继续有效，请先停用或保存恢复码。',
+              async () => {
+                try {
+                  const res = await fetch('/auth/logout', { method: 'POST', redirect: 'error' })
+                  if (res.ok) {
+                    exitTabs?.postMessage('exit')
+                    location.replace('/unlock')
+                    return
+                  }
+                } catch {
+                  /* Keep drafts when logout cannot reach the site. */
+                }
+                toast('退出失败，请检查网络后重试')
+              },
+              '确认退出',
+            )
+          }
+        >
+          受限访问 · v{import.meta.env.TESTDOCK_VERSION}
+          <span>退出</span>
+        </button>
+      )}
       <div className="footnav">
         <B
           i="trash"
@@ -488,6 +524,10 @@ function App() {
               <>
                 <h3>{pages[page][0]}</h3>
                 <p>{pages[page][3]}</p>
+                <h3>测栈 v{import.meta.env.TESTDOCK_VERSION} · 本次更新</h3>
+                <p>
+                  云端 Mock 支持受限访问和用量提醒。使用合成数据联调，避免在规则中填写真实身份、令牌或个人资料。
+                </p>
                 <h3>试一条完整流程</h3>
                 <p>
                   生成一份收货人资料，点击「校验本条」后试着删掉邮箱。也可以在接口模拟中连续调用两次，再点击「与上次对比」。
@@ -495,7 +535,8 @@ function App() {
                 <p>
                   使用 ⌘ / Ctrl + K
                   查找工具。切换工具会保留输入，刷新页面会清空。本机只保存收藏、快捷操作、导航和主题偏好。接口模拟默认在浏览器中运行。仅主动创建
-                  HTTP 地址时提交本轮响应规则。刷新会丢失密钥，需凭恢复码重新管理。
+                  HTTP 地址时提交本轮响应规则。云端调用仅记录时间与序号，保留 7 天。规则在地址到期 7
+                  天后回收，可提前停用。刷新会丢失密钥，需凭恢复码重新管理。
                 </p>
                 <h3>发送到其他工具</h3>
                 <p>
