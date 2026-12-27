@@ -21,6 +21,12 @@ try {
   for (const width of [360, 1280]) {
     const p = await browser.newPage({ viewport: { width, height: 800 } })
     const blocked = []
+    await p.addInitScript(() => {
+      window.deniedImages = []
+      document.addEventListener('securitypolicyviolation', (event) => {
+        if (event.effectiveDirective === 'img-src') window.deniedImages.push(event.blockedURI)
+      })
+    })
     p.setDefaultTimeout(9000)
     await p.route('**/*', (route) => {
       const url = new URL(route.request().url())
@@ -46,6 +52,14 @@ try {
     await p.goto(base + '/#mock')
     await click('模拟调用一次')
     await p.getByText('响应 201', { exact: false }).first().waitFor()
+    await p.evaluate(async () => {
+      for (const path of ['/icon.svg', '/touch.png']) {
+        const img = new Image()
+        img.src = path
+        await img.decode()
+      }
+    })
+    assert.deepEqual(await p.evaluate(() => window.deniedImages), [])
     assert.deepEqual(blocked, [])
     assert.equal(await p.locator('.site-exit').count(), 0)
     await p.close()

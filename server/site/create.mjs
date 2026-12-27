@@ -57,15 +57,16 @@ export function challengeFrame(env) {
     function start() {
       turnstile.render('#check', {
         sitekey: ${JSON.stringify(sitekey)}, action: 'mock_create', size: 'compact',
-        callback: send, 'expired-callback': () => send(''), 'error-callback': () => send('')
+        callback: send, 'expired-callback': () => send(''), 'error-callback': () => send(''), 'timeout-callback': () => send('')
       })
+      parent.postMessage({kind:'mock_create',ready:true},location.origin)
     }
   </script>
   <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?onload=start&render=explicit" defer></script></body></html>`,
     {
       headers: {
         'Content-Type': 'text/html; charset=utf-8',
-        'Cache-Control': 'no-store',
+        'Cache-Control': 'no-store, no-transform',
         'Referrer-Policy': 'no-referrer',
         'X-Robots-Tag': 'noindex',
         'Content-Security-Policy': `default-src 'none'; script-src 'nonce-${nonce}' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; style-src 'unsafe-inline'; frame-ancestors 'self'; base-uri 'none'; form-action 'none'`,

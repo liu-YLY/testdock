@@ -528,6 +528,10 @@ function CreateDialog({ close, submit }) {
       )
         return
       clearTimeout(late)
+      if (event.data.ready) {
+        fail(false)
+        return
+      }
       setProof(event.data.value)
       fail(!event.data.value)
     }
