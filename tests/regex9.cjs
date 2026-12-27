@@ -1,0 +1,36 @@
+module.exports = async ({ p, nav, q, click, see, assert, shot, log }) => {
+  await nav('工具总览')
+  await q('[data-open=regex]:visible').click()
+  const native = q('main>section:visible .native')
+  const pattern = native.locator('input').first()
+  const text = native.locator('.cm-content').first()
+  await text.click()
+  await p.keyboard.insertText('ab'.repeat(12000))
+  await pattern.fill('a')
+  await see('12000 个匹配')
+  assert.equal(await native.locator('.truncate').count(), 100)
+  await click('下一页')
+  await see('#101')
+  await see('位置: 200')
+  await shot('regex-page')
+  assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
+  await nav('工具总览')
+  await q('[data-open=regex]:visible').click()
+  await see('12000 个匹配')
+  assert.equal(
+    await native.getByText('#101', { exact: true }).count(),
+    1,
+    'preserve the selected page on return',
+  )
+  await pattern.fill('[')
+  await native.getByRole('alert').waitFor()
+  assert.equal(await native.locator('.truncate').count(), 0)
+  await pattern.fill('^|$')
+  await see('2 个匹配')
+  await see('位置: 24000')
+  await native.getByText('全局匹配').click()
+  await see('1 个匹配')
+  await click('清空')
+  await see('暂无匹配结果')
+  log('dense matches paginated, invalid input cleared, zero-width and single match')
+}

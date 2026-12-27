@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from 'react'
 import { EncodingActions } from '@/components/ui/encoding-actions'
 import { Button } from '@/components/ui/button'
@@ -79,7 +80,7 @@ function HtmlEntitiesInner() {
 
   const copyOutput = async () => {
     if (!output) return
-    await navigator.clipboard.writeText(output)
+    if (!(await writeClipboard(output))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

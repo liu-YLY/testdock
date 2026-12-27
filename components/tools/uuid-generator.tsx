@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { v1, v4, v5, validate } from 'uuid'
 import { useState, memo } from 'react'
 import { Button } from '@/components/ui/button'
@@ -35,13 +36,13 @@ function UuidGeneratorInner() {
   }
 
   const copy = async (text: string, key: string) => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(key)
     setTimeout(() => setCopied(null), 2000)
   }
 
   const copyAll = async () => {
-    await navigator.clipboard.writeText(uuids.join('\n'))
+    if (!(await writeClipboard(uuids.join('\n')))) return
     setCopied('all')
     setTimeout(() => setCopied(null), 2000)
   }

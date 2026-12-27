@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { parseInstant } from '@/qa/apps/web/src/features/time/boundaries'
 import { useState, useEffect, memo } from 'react'
 import { Button } from '@/components/ui/button'
@@ -75,7 +76,7 @@ function TimestampConverterInner({ initial, transfer, active, incoming }: any) {
   }
 
   const copy = async (text: string, key: string) => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(key)
     setTimeout(() => setCopied(null), 2000)
   }

@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, useEffect, memo } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -113,8 +114,8 @@ function CidrCalculatorInner() {
     return [(long >>> 24) & 0xff, (long >>> 16) & 0xff, (long >>> 8) & 0xff, long & 0xff].join('.')
   }
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text)
+  const copyToClipboard = async (text: string) => {
+    if (!(await writeClipboard(text))) return
     toast.success('已复制到剪贴板')
   }
 

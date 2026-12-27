@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useEffect, useState, useRef, memo } from 'react'
 import { ImageActions, type ImageProps } from '@/components/ui/image-actions'
 import { useFile } from '@/hooks/use-file'
@@ -63,7 +64,7 @@ function ImageToBase64Inner({ active, initial, mark, transfer }: ImageProps) {
   }
 
   const copyToClipboard = async (text: string, type: 'base64' | 'dataurl') => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(type)
     setTimeout(() => setCopied(null), 2000)
   }

@@ -4,7 +4,8 @@ import { useState as use, useRef as ref, useEffect as effect } from 'react'
 import data from 'features/data/fixtures.worker.ts?worker'
 import json from 'features/json/json-compute.worker.ts?worker'
 import csv from './csv-worker.js?worker'
-const engines = { data, json, csv }
+import regex from './regex-worker.js?worker'
+const engines = { data, json, csv, regex }
 export default function useWorker(key, done) {
   const active = useContext(Active)
   const [progress, setProgress] = use(null)

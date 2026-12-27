@@ -1,5 +1,6 @@
 "use client"
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -43,7 +44,7 @@ function HashGeneratorInner() {
   }
 
   const copy = async (text: string, key: string) => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(key)
     setTimeout(() => setCopied(null), 2000)
   }

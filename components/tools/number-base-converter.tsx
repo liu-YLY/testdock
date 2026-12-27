@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -84,7 +85,7 @@ function NumberBaseConverterInner() {
   }
 
   const copyToClipboard = async (text: string, base: string) => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(base)
     setTimeout(() => setCopied(''), 2000)
   }

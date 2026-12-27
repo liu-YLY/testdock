@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { readJson } from '@/lib/strict-json'
 import { useState, useMemo, memo } from 'react'
 import { Button } from '@/components/ui/button'
@@ -352,7 +353,7 @@ function JsonToCodeInner({ initial, transfer }: any) {
 
   const handleCopy = async () => {
     if (!output) return
-    await navigator.clipboard.writeText(output)
+    if (!(await writeClipboard(output))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

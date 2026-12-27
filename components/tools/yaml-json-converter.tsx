@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { readJson } from '@/lib/strict-json'
 import { parse as parseYAML, stringify as jsonToYAML } from 'yaml'
 import { useState, memo } from 'react'
@@ -58,13 +59,13 @@ function YamlJsonConverterInner({ initial, transfer }: any) {
   }
 
   const copyYaml = async () => {
-    await navigator.clipboard.writeText(yamlInput)
+    if (!(await writeClipboard(yamlInput))) return
     setCopied('yaml')
     setTimeout(() => setCopied(''), 2000)
   }
 
   const copyJson = async () => {
-    await navigator.clipboard.writeText(jsonInput)
+    if (!(await writeClipboard(jsonInput))) return
     setCopied('json')
     setTimeout(() => setCopied(''), 2000)
   }

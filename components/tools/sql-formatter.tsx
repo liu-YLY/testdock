@@ -1,112 +1,107 @@
-"use client"
+'use client'
 
-import { useState, memo } from "react"
-import { format as sqlFormat } from "sql-formatter"
-import { Button } from "@/components/ui/button"
-import { CodeEditor } from "@/components/ui/code-editor"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Copy, Check, Wand2, Minimize2, Trash2 } from "lucide-react"
+import { compactCode } from '@/lib/compact-code'
+import { writeClipboard } from '@/lib/clipboard'
+import { useEffect, useState, memo } from 'react'
+import { format as sqlFormat } from 'sql-formatter'
+import { Button } from '@/components/ui/button'
+import { CodeEditor } from '@/components/ui/code-editor'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Copy, Check, Wand2, Minimize2, Trash2 } from 'lucide-react'
 
 type Dialect =
-  | "sql"
-  | "mysql"
-  | "postgresql"
-  | "sqlite"
-  | "mariadb"
-  | "tsql"
-  | "bigquery"
-  | "redshift"
-  | "snowflake"
-  | "spark"
-  | "hive"
+  | 'sql'
+  | 'mysql'
+  | 'postgresql'
+  | 'sqlite'
+  | 'mariadb'
+  | 'tsql'
+  | 'bigquery'
+  | 'redshift'
+  | 'snowflake'
+  | 'spark'
+  | 'hive'
 
 const dialects: { id: Dialect; name: string }[] = [
-  { id: "sql", name: "标准 SQL" },
-  { id: "mysql", name: "MySQL" },
-  { id: "postgresql", name: "PostgreSQL" },
-  { id: "sqlite", name: "SQLite" },
-  { id: "mariadb", name: "MariaDB" },
-  { id: "tsql", name: "T-SQL (SQL Server)" },
-  { id: "bigquery", name: "BigQuery" },
-  { id: "redshift", name: "Redshift" },
-  { id: "snowflake", name: "Snowflake" },
-  { id: "spark", name: "Spark" },
-  { id: "hive", name: "Hive" },
+  { id: 'sql', name: '标准 SQL' },
+  { id: 'mysql', name: 'MySQL' },
+  { id: 'postgresql', name: 'PostgreSQL' },
+  { id: 'sqlite', name: 'SQLite' },
+  { id: 'mariadb', name: 'MariaDB' },
+  { id: 'tsql', name: 'T-SQL (SQL Server)' },
+  { id: 'bigquery', name: 'BigQuery' },
+  { id: 'redshift', name: 'Redshift' },
+  { id: 'snowflake', name: 'Snowflake' },
+  { id: 'spark', name: 'Spark' },
+  { id: 'hive', name: 'Hive' },
 ]
 
 function SqlFormatterInner() {
-  const [input, setInput] = useState("")
-  const [output, setOutput] = useState("")
-  const [error, setError] = useState("")
+  const [input, setInput] = useState('')
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
-  const [dialect, setDialect] = useState<Dialect>("sql")
+  const [dialect, setDialect] = useState<Dialect>('sql')
   const [tabWidth, setTabWidth] = useState(2)
+
+  useEffect(() => {
+    setOutput('')
+    setError('')
+    setCopied(false)
+  }, [input, dialect, tabWidth])
 
   const formatSql = () => {
     if (!input.trim()) {
-      setError("请输入 SQL 语句")
+      setError('请输入 SQL 语句')
       return
     }
     try {
       const result = sqlFormat(input, {
         language: dialect,
         tabWidth,
-        keywordCase: "upper",
+        keywordCase: 'upper',
         linesBetweenQueries: 2,
       })
       setOutput(result)
-      setError("")
+      setError('')
     } catch (e) {
-      setError("格式化失败：" + (e as Error).message)
-      setOutput("")
+      setError('格式化失败：' + (e as Error).message)
+      setOutput('')
     }
   }
 
   const minifySql = () => {
     if (!input.trim()) {
-      setError("请输入 SQL 语句")
+      setError('请输入 SQL 语句')
       return
     }
     try {
-      const result = input
-        .replace(/--.*$/gm, "")
-        .replace(/\/\*[\s\S]*?\*\//g, "")
-        .replace(/\s+/g, " ")
-        .trim()
-      setOutput(result)
-      setError("")
+      setOutput(compactCode(input, 'sql', dialect))
+      setError('')
     } catch (e) {
-      setError("压缩失败：" + (e as Error).message)
-      setOutput("")
+      setError('压缩失败：' + (e as Error).message)
+      setOutput('')
     }
   }
 
   const copyOutput = async () => {
     if (!output) return
-    await navigator.clipboard.writeText(output)
+    if (!(await writeClipboard(output))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
 
   const clearAll = () => {
-    setInput("")
-    setOutput("")
-    setError("")
+    setInput('')
+    setOutput('')
+    setError('')
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-4">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground">
-            SQL 方言
-          </span>
+          <span className="text-xs font-medium tracking-wide text-muted-foreground">SQL 方言</span>
           <Select value={dialect} onValueChange={(v) => setDialect(v as Dialect)}>
             <SelectTrigger size="sm" className="w-44">
               <SelectValue />
@@ -121,13 +116,8 @@ function SqlFormatterInner() {
           </Select>
         </div>
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium tracking-wide text-muted-foreground">
-            缩进
-          </span>
-          <Select
-            value={String(tabWidth)}
-            onValueChange={(v) => setTabWidth(Number(v))}
-          >
+          <span className="text-xs font-medium tracking-wide text-muted-foreground">缩进</span>
+          <Select value={String(tabWidth)} onValueChange={(v) => setTabWidth(Number(v))}>
             <SelectTrigger size="sm" className="w-24">
               <SelectValue />
             </SelectTrigger>
@@ -143,9 +133,7 @@ function SqlFormatterInner() {
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <label className="text-xs font-medium tracking-wide text-muted-foreground">
-              输入 SQL
-            </label>
+            <label className="text-xs font-medium tracking-wide text-muted-foreground">输入 SQL</label>
             <span className="text-xs font-medium text-muted-foreground/80 bg-muted/50 px-2 py-0.5 rounded-md">
               {input.length} 字符
             </span>
@@ -160,9 +148,7 @@ function SqlFormatterInner() {
         </div>
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <label className="text-xs font-medium tracking-wide text-muted-foreground">
-              格式化结果
-            </label>
+            <label className="text-xs font-medium tracking-wide text-muted-foreground">格式化结果</label>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground/80 bg-muted/50 px-2 py-0.5 rounded-md">
                 {output.length} 字符
@@ -184,12 +170,7 @@ function SqlFormatterInner() {
               )}
             </div>
           </div>
-          <CodeEditor
-            value={output}
-            readOnly
-            language="sql"
-            height="480px"
-          />
+          <CodeEditor value={output} readOnly language="sql" height="480px" />
         </div>
       </div>
 

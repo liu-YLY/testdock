@@ -96,9 +96,16 @@ export function useHttp(scene, index, run, restore, remote) {
     setUsage(delta.usage)
     const retained = link.logs.filter((x) => x.at > delta.cutoff)
     const logs = retained.concat(delta.logs)
-    const chosen = link.logs[link.selection]
-    const selection = signal && chosen && chosen.at > delta.cutoff ? retained.indexOf(chosen) : undefined
-    patch({ ...link, logs, selection, paused: delta.paused, checked: Date.now() })
+    const checked = Date.now()
+    setLinks((previous) => {
+      const current = previous[key]
+      if (current?.id !== link.id) return previous
+      // A reader can select an older response while the request is in flight.
+      const chosen = current.logs[current.selection]
+      const keep = signal || current.selection !== link.selection
+      const selection = keep && chosen && chosen.at > delta.cutoff ? retained.indexOf(chosen) : undefined
+      return { ...previous, [key]: { ...current, logs, selection, paused: delta.paused, checked } }
+    })
     message('')
   }
   function togglePause() {

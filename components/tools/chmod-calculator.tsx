@@ -1,5 +1,6 @@
 "use client"
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, useEffect, memo } from "react"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -73,8 +74,8 @@ function ChmodCalculatorInner() {
     }))
   }
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text)
+  const copyToClipboard = async (text: string) => {
+    if (!(await writeClipboard(text))) return
     toast.success("已复制到剪贴板")
   }
 

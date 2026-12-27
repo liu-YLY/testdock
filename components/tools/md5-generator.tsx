@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from 'react'
 import { useFile } from '@/hooks/use-file'
 import { Button } from '@/components/ui/button'
@@ -43,7 +44,7 @@ function Md5GeneratorInner({ active }: { active: boolean }) {
 
   const copyOutput = async () => {
     if (output) {
-      await navigator.clipboard.writeText(output)
+      if (!(await writeClipboard(output))) return
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }

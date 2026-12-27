@@ -1,5 +1,6 @@
 "use client"
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, useEffect, memo } from "react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -111,7 +112,7 @@ function ColorConverterInner() {
   }
 
   const copy = async (text: string, key: string) => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(key)
     setTimeout(() => setCopied(null), 2000)
   }

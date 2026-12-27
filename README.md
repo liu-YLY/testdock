@@ -2,9 +2,18 @@
 
 面向接口联调和数据核对的中文工具箱。40 个工具共用一个工作区，可以从一笔合成订单开始，校验字段、比较 JSON、提取差异，再让本机程序请求指定的响应。
 
-基于 [Oh My Tools](https://github.com/liangliangyy/oh-my-tools/tree/cdb7f2b10f193efe06e84656981ed05b19528b57) 的组件与工具配置开发。前端使用 React、Vite 和 Web Worker。V0.8 支持限时监听、暂停调用和跨地址的每日用量控制。本机通过 Miniflare 运行 Cloudflare Worker 和 D1。
+基于 [Oh My Tools](https://github.com/liangliangyy/oh-my-tools/tree/cdb7f2b10f193efe06e84656981ed05b19528b57) 的组件与工具配置开发。前端使用 React、Vite 和 Web Worker。支持限时监听、暂停调用和跨地址的每日用量控制。本机通过 Miniflare 运行 Cloudflare Worker 和 D1。
 
 ![首页的三个快捷入口、工具搜索与分类](docs/home.png)
+
+## V0.9 更新
+
+- 日期差按自然日计算，跨夏令时不再少算一天。按月或年加减遇到不存在的日期时取月末。
+- SQL 和前端代码压缩保留字符串中的注释符号。XML 转 JSON 将文本和属性保留为字符串。
+- 正则匹配在独立 Worker 中运行，详情分页。查看 Mock 历史时，后台查询不会覆盖刚选中的记录。
+- 图表语法错误不再将输入写到控制台。浏览器拒绝复制时显示提示，不误报成功。
+
+[查看复现样例、兼容性检查与本机回滚演练](docs/v0.9/README.md)
 
 ## 快速开始
 

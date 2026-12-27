@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, useRef, memo } from 'react'
 import exifr from 'exifr'
 import { ImageActions, type ImageProps } from '@/components/ui/image-actions'
@@ -167,7 +168,7 @@ function ImageExifInner({ active, initial, mark, transfer }: ImageProps) {
     const text = sections
       .map((s) => `[${s.title}]\n` + s.entries.map((e) => `${e.label}: ${e.value}`).join('\n'))
       .join('\n\n')
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

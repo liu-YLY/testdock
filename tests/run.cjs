@@ -10,6 +10,7 @@ const pw = require('playwright')
     for (let file of process.argv.slice(2)) {
       for (let width of file === 'screens' ? [1280, 390, 1024, 768, 320, 1440] : [1280, 360]) {
         let context = await b.newContext({
+            timezoneId: file === 'calendar9' ? 'America/New_York' : undefined,
             viewport: { width, height: { 1280: 720, 390: 844, 360: 667, 320: 640 }[width] || 900 },
           }),
           p = await context.newPage(),

@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { Chunk } from '@codemirror/merge'
 import { Text } from '@codemirror/state'
 import { useEffect, useState, useMemo, memo } from 'react'
@@ -75,7 +76,7 @@ function FileDiffInner({ incoming, mark }: { incoming?: { side: number; a: strin
 
   const handleCopy = async (type: 'original' | 'modified') => {
     const text = type === 'original' ? original : modified
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(type)
     setTimeout(() => setCopied(null), 2000)
   }

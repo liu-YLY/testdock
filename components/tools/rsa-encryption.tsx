@@ -1,5 +1,6 @@
 "use client"
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -199,7 +200,7 @@ function RsaEncryptionInner() {
 
   const copyText = async (text: string, type: string) => {
     if (text) {
-      await navigator.clipboard.writeText(text)
+      if (!(await writeClipboard(text))) return
       setCopied(type)
       setTimeout(() => setCopied(""), 2000)
     }

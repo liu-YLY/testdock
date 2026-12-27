@@ -1,110 +1,82 @@
-"use client"
+'use client'
 
-import { useState, memo } from "react"
-import { html as beautifyHtml, css as beautifyCss, js as beautifyJs } from "js-beautify"
-import { Button } from "@/components/ui/button"
-import { CodeEditor } from "@/components/ui/code-editor"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Copy, Check, Wand2, Minimize2, Trash2 } from "lucide-react"
+import { compactCode } from '@/lib/compact-code'
+import { writeClipboard } from '@/lib/clipboard'
+import { useEffect, useState, memo } from 'react'
+import { html as beautifyHtml, css as beautifyCss, js as beautifyJs } from 'js-beautify'
+import { Button } from '@/components/ui/button'
+import { CodeEditor } from '@/components/ui/code-editor'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Copy, Check, Wand2, Minimize2, Trash2 } from 'lucide-react'
 
-type Lang = "html" | "css" | "javascript"
+type Lang = 'html' | 'css' | 'javascript'
 
-const langs: { id: Lang; name: string; editorLang: "html" | "css" | "javascript" }[] = [
-  { id: "html", name: "HTML", editorLang: "html" },
-  { id: "css", name: "CSS", editorLang: "css" },
-  { id: "javascript", name: "JavaScript", editorLang: "javascript" },
+const langs: { id: Lang; name: string; editorLang: 'html' | 'css' | 'javascript' }[] = [
+  { id: 'html', name: 'HTML', editorLang: 'html' },
+  { id: 'css', name: 'CSS', editorLang: 'css' },
+  { id: 'javascript', name: 'JavaScript', editorLang: 'javascript' },
 ]
 
-function minifyHtml(s: string): string {
-  return s
-    .replace(/<!--[\s\S]*?-->/g, "")
-    .replace(/>\s+</g, "><")
-    .replace(/\s{2,}/g, " ")
-    .trim()
-}
-
-function minifyCss(s: string): string {
-  return s
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\s+/g, " ")
-    .replace(/\s*([{}:;,>+~])\s*/g, "$1")
-    .replace(/;}/g, "}")
-    .trim()
-}
-
-function minifyJs(s: string): string {
-  return s
-    .replace(/\/\/.*$/gm, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\s+/g, " ")
-    .replace(/\s*([=+\-*/%<>!&|,;:?{}()\[\]])\s*/g, "$1")
-    .trim()
-}
-
 function CodeBeautifierInner() {
-  const [input, setInput] = useState("")
-  const [output, setOutput] = useState("")
-  const [error, setError] = useState("")
+  const [input, setInput] = useState('')
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
-  const [lang, setLang] = useState<Lang>("html")
+  const [lang, setLang] = useState<Lang>('html')
   const [indent, setIndent] = useState(2)
 
   const currentLang = langs.find((l) => l.id === lang)!
 
+  useEffect(() => {
+    setOutput('')
+    setError('')
+    setCopied(false)
+  }, [input, lang, indent])
+
   const beautify = () => {
     if (!input.trim()) {
-      setError("请输入代码")
+      setError('请输入代码')
       return
     }
     try {
       const opts = { indent_size: indent, end_with_newline: false, preserve_newlines: true }
-      let result = ""
-      if (lang === "html") result = beautifyHtml(input, opts as Parameters<typeof beautifyHtml>[1])
-      else if (lang === "css") result = beautifyCss(input, opts)
+      let result = ''
+      if (lang === 'html') result = beautifyHtml(input, opts as Parameters<typeof beautifyHtml>[1])
+      else if (lang === 'css') result = beautifyCss(input, opts)
       else result = beautifyJs(input, opts)
       setOutput(result)
-      setError("")
+      setError('')
     } catch (e) {
-      setError("美化失败：" + (e as Error).message)
-      setOutput("")
+      setError('美化失败：' + (e as Error).message)
+      setOutput('')
     }
   }
 
   const minify = () => {
     if (!input.trim()) {
-      setError("请输入代码")
+      setError('请输入代码')
       return
     }
     try {
-      let result = ""
-      if (lang === "html") result = minifyHtml(input)
-      else if (lang === "css") result = minifyCss(input)
-      else result = minifyJs(input)
-      setOutput(result)
-      setError("")
+      setOutput(compactCode(input, lang))
+      setError('')
     } catch (e) {
-      setError("压缩失败：" + (e as Error).message)
-      setOutput("")
+      setError('压缩失败：' + (e as Error).message)
+      setOutput('')
     }
   }
 
   const copyOutput = async () => {
     if (!output) return
-    await navigator.clipboard.writeText(output)
+    if (!(await writeClipboard(output))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
 
   const clearAll = () => {
-    setInput("")
-    setOutput("")
-    setError("")
+    setInput('')
+    setOutput('')
+    setError('')
   }
 
   return (
@@ -160,9 +132,7 @@ function CodeBeautifierInner() {
         </div>
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <label className="text-xs font-medium tracking-wide text-muted-foreground">
-              输出结果
-            </label>
+            <label className="text-xs font-medium tracking-wide text-muted-foreground">输出结果</label>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground/80 bg-muted/50 px-2 py-0.5 rounded-md">
                 {output.length} 字符
@@ -189,12 +159,7 @@ function CodeBeautifierInner() {
               )}
             </div>
           </div>
-          <CodeEditor
-            value={output}
-            readOnly
-            language={currentLang.editorLang}
-            height="480px"
-          />
+          <CodeEditor value={output} readOnly language={currentLang.editorLang} height="480px" />
         </div>
       </div>
 

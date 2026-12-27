@@ -1,110 +1,131 @@
-"use client"
+'use client'
 
-import { useState, memo } from "react"
-import { XMLParser, XMLBuilder } from "fast-xml-parser"
-import { Button } from "@/components/ui/button"
-import { CodeEditor } from "@/components/ui/code-editor"
-import { SegmentedControl } from "@/components/ui/segmented-control"
-import { Copy, Check, Wand2, Minimize2, Trash2, ArrowLeftRight } from "lucide-react"
+import { writeClipboard } from '@/lib/clipboard'
+import { useEffect, useState, memo } from 'react'
+import { readJson } from '@/lib/strict-json'
+import { xmlLanguage } from '@codemirror/lang-xml'
+import { XMLParser, XMLBuilder, XMLValidator } from 'fast-xml-parser'
+import { Button } from '@/components/ui/button'
+import { CodeEditor } from '@/components/ui/code-editor'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Copy, Check, Wand2, Minimize2, Trash2, ArrowLeftRight } from 'lucide-react'
 
-type Mode = "format" | "xml2json" | "json2xml"
+type Mode = 'format' | 'xml2json' | 'json2xml'
 
 const modes: { id: Mode; name: string }[] = [
-  { id: "format", name: "格式化" },
-  { id: "xml2json", name: "XML → JSON" },
-  { id: "json2xml", name: "JSON → XML" },
+  { id: 'format', name: '格式化' },
+  { id: 'xml2json', name: 'XML → JSON' },
+  { id: 'json2xml', name: 'JSON → XML' },
 ]
 
-function formatXml(xml: string, indent = 2): string {
-  const PADDING = " ".repeat(indent)
-  const reg = /(>)(<)(\/*)/g
-  let formatted = xml.replace(reg, "$1\r\n$2$3")
-  let pad = 0
-  return formatted
-    .split("\r\n")
-    .map((node) => {
-      let i = 0
-      if (node.match(/.+<\/\w[^>]*>$/)) {
-        i = 0
-      } else if (node.match(/^<\/\w/) && pad > 0) {
-        pad -= 1
-      } else if (node.match(/^<\w[^>]*[^\/]>.*$/)) {
-        i = 1
-      } else {
-        i = 0
-      }
-      const padding = PADDING.repeat(pad)
-      pad += i
-      return padding + node
-    })
-    .join("\n")
+function validateXml(text: string) {
+  const check = XMLValidator.validate(text)
+  if (check !== true) throw Error('第 ' + check.err.line + ' 行 · ' + check.err.msg)
+}
+
+function formatXml(xml: string) {
+  const tree = xmlLanguage.parser.parse(xml)
+  type Node = typeof tree.topNode
+  const source = (node: Node) => xml.slice(node.from, node.to)
+  // Only indent structural elements. Avoid inserting whitespace inside
+  // mixed content, CDATA, or explicitly preserved text.
+  function render(node: Node, depth: number): string {
+    if (node.name !== 'Element' && node.name !== 'Document') return source(node)
+    const children: Node[] = []
+    for (let child = node.firstChild; child; child = child.nextSibling) {
+      if (child.name === 'Text' && !source(child).trim()) continue
+      if (child.name === 'OpenTag' && /xml:space\s*=\s*['"]preserve['"]/.test(source(child)))
+        return source(node)
+      if (['Text', 'Cdata', 'EntityReference', 'CharacterReference'].includes(child.name)) return source(node)
+      children.push(child)
+    }
+    if (!children.some((x) => x.name === 'Element')) return source(node)
+    const indent = '  '.repeat(depth)
+    return children
+      .map((child) => {
+        if (node.name === 'Document') return render(child, 0)
+        if (child.name === 'OpenTag') return source(child)
+        if (child.name === 'CloseTag') return indent + source(child)
+        return indent + '  ' + render(child, depth + 1)
+      })
+      .join('\n')
+  }
+  return render(tree.topNode, 0)
 }
 
 function XmlFormatterInner() {
-  const [input, setInput] = useState("")
-  const [output, setOutput] = useState("")
-  const [error, setError] = useState("")
+  const [input, setInput] = useState('')
+  const [output, setOutput] = useState('')
+  const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
-  const [mode, setMode] = useState<Mode>("format")
+  const [mode, setMode] = useState<Mode>('format')
 
-  const inputLang = mode === "json2xml" ? "json" : "xml"
-  const outputLang = mode === "xml2json" ? "json" : "xml"
+  const inputLang = mode === 'json2xml' ? 'json' : 'xml'
+  const outputLang = mode === 'xml2json' ? 'json' : 'xml'
+
+  useEffect(() => {
+    setOutput('')
+    setError('')
+    setCopied(false)
+  }, [input, mode])
 
   const process = () => {
     if (!input.trim()) {
-      setError("请输入内容")
+      setError('请输入内容')
       return
     }
     try {
-      if (mode === "format") {
-        const parser = new XMLParser({ ignoreAttributes: false, preserveOrder: false })
-        parser.parse(input)
+      if (mode !== 'json2xml') validateXml(input)
+      if (mode === 'format') {
         setOutput(formatXml(input.trim()))
-      } else if (mode === "xml2json") {
+      } else if (mode === 'xml2json') {
         const parser = new XMLParser({
           ignoreAttributes: false,
-          attributeNamePrefix: "@_",
-          parseAttributeValue: true,
-          trimValues: true,
+          attributeNamePrefix: '@_',
+          parseAttributeValue: false,
+          parseTagValue: false,
+          trimValues: false,
         })
         const obj = parser.parse(input)
         setOutput(JSON.stringify(obj, null, 2))
       } else {
-        const obj = JSON.parse(input)
+        const obj = readJson(input)
         const builder = new XMLBuilder({
           ignoreAttributes: false,
-          attributeNamePrefix: "@_",
+          attributeNamePrefix: '@_',
           format: true,
-          indentBy: "  ",
+          indentBy: '  ',
         })
-        setOutput(builder.build(obj))
+        const xml = builder.build(obj)
+        validateXml(xml)
+        setOutput(xml)
       }
-      setError("")
+      setError('')
     } catch (e) {
-      setError("处理失败：" + (e as Error).message)
-      setOutput("")
+      setError('处理失败：' + (e as Error).message)
+      setOutput('')
     }
   }
 
   const copyOutput = async () => {
     if (!output) return
-    await navigator.clipboard.writeText(output)
+    if (!(await writeClipboard(output))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
 
   const swap = () => {
-    if (mode === "xml2json") setMode("json2xml")
-    else if (mode === "json2xml") setMode("xml2json")
+    if (mode === 'xml2json') setMode('json2xml')
+    else if (mode === 'json2xml') setMode('xml2json')
     setInput(output)
-    setOutput("")
-    setError("")
+    setOutput('')
+    setError('')
   }
 
   const clearAll = () => {
-    setInput("")
-    setOutput("")
-    setError("")
+    setInput('')
+    setOutput('')
+    setError('')
   }
 
   return (
@@ -114,17 +135,20 @@ function XmlFormatterInner() {
         value={mode}
         onValueChange={(v) => {
           setMode(v)
-          setOutput("")
-          setError("")
+          setOutput('')
+          setError('')
         }}
         items={modes.map((m) => ({ value: m.id, label: m.name }))}
       />
 
+      {mode === 'xml2json' && (
+        <p className="text-xs text-muted-foreground">属性与文本保留为字符串，避免丢失前导零和长编号。</p>
+      )}
       <div className="grid gap-6 lg:grid-cols-2">
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
             <label className="text-xs font-medium tracking-wide text-muted-foreground">
-              输入{mode === "json2xml" ? " JSON" : " XML"}
+              输入{mode === 'json2xml' ? ' JSON' : ' XML'}
             </label>
             <span className="text-xs font-medium text-muted-foreground/80 bg-muted/50 px-2 py-0.5 rounded-md">
               {input.length} 字符
@@ -135,14 +159,12 @@ function XmlFormatterInner() {
             onChange={setInput}
             language={inputLang}
             height="480px"
-            placeholder={mode === "json2xml" ? "请输入 JSON..." : "请输入 XML..."}
+            placeholder={mode === 'json2xml' ? '请输入 JSON...' : '请输入 XML...'}
           />
         </div>
         <div className="space-y-3">
           <div className="flex items-center justify-between px-1">
-            <label className="text-xs font-medium tracking-wide text-muted-foreground">
-              输出结果
-            </label>
+            <label className="text-xs font-medium tracking-wide text-muted-foreground">输出结果</label>
             <div className="flex items-center gap-2">
               <span className="text-xs font-medium text-muted-foreground/80 bg-muted/50 px-2 py-0.5 rounded-md">
                 {output.length} 字符
@@ -164,12 +186,7 @@ function XmlFormatterInner() {
               )}
             </div>
           </div>
-          <CodeEditor
-            value={output}
-            readOnly
-            language={outputLang}
-            height="480px"
-          />
+          <CodeEditor value={output} readOnly language={outputLang} height="480px" />
         </div>
       </div>
 
@@ -183,9 +200,9 @@ function XmlFormatterInner() {
       <div className="flex flex-wrap gap-3 pt-2">
         <Button variant="accent" onClick={process}>
           <Wand2 />
-          {mode === "format" ? "格式化" : "转换"}
+          {mode === 'format' ? '格式化' : '转换'}
         </Button>
-        {mode !== "format" && output && (
+        {mode !== 'format' && output && (
           <Button variant="outline" onClick={swap}>
             <ArrowLeftRight />
             反向转换

@@ -1,5 +1,6 @@
 "use client"
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea"
@@ -132,7 +133,7 @@ function HmacGeneratorInner() {
 
   const copyOutput = async () => {
     if (output) {
-      await navigator.clipboard.writeText(output)
+      if (!(await writeClipboard(output))) return
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     }

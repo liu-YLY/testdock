@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, useEffect, useRef, memo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Copy, Check, Trash2, Eye, EyeOff } from 'lucide-react'
@@ -87,6 +88,7 @@ function MarkdownPreviewInner({ active }: { active: boolean }) {
           startOnLoad: false,
           theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
           securityLevel: 'strict',
+          suppressErrorRendering: true,
         })
 
         const mermaidDivs = previewRef.current!.querySelectorAll('.mermaid')
@@ -101,13 +103,16 @@ function MarkdownPreviewInner({ active }: { active: boolean }) {
             const { svg } = await mermaid.render(id, code)
             if (stopped) return
             div.innerHTML = svg
-          } catch (e: any) {
-            console.error('Mermaid render error:', e)
+          } catch {
+            if (stopped) return
             div.textContent = '图表语法有误，请检查源文本。'
           }
         }
-      } catch (error) {
-        console.error('Failed to load Mermaid:', error)
+      } catch {
+        if (stopped) return
+        previewRef.current?.querySelectorAll('.mermaid').forEach((block) => {
+          block.textContent = '图表组件加载失败，请刷新后重试。'
+        })
       }
     }
 
@@ -119,7 +124,7 @@ function MarkdownPreviewInner({ active }: { active: boolean }) {
   }, [input, showPreview, active])
 
   const copyToClipboard = async (text: string, type: 'md' | 'html') => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopied(type)
     setTimeout(() => setCopied(null), 2000)
   }

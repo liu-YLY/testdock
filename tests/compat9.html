@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="zh-CN">
+  <meta charset="utf-8" />
+  <title>测栈 · 本机兼容性检查</title>
+  <style>
+    body {
+      margin: 0;
+      background: #f6f8f9;
+      color: #1c3038;
+      font: 16px system-ui;
+    }
+    h1 {
+      font-size: 18px;
+      margin: 12px 20px;
+    }
+    iframe {
+      display: block;
+      border: 0;
+      margin: 0 auto;
+      background: white;
+    }
+  </style>
+  <h1>测栈 · 正在本机检查工具兼容性</h1>
+  <iframe title="测栈" width="1280" height="800"></iframe>
+  <script type="module">
+    const heading = document.querySelector('h1')
+    const frame = document.querySelector('iframe')
+    const report = {
+      opened: 0,
+      errors: 0,
+      widths: [],
+      flows: [],
+      version: navigator.userAgent.match(/Version\/([\d.]+)/)?.[1],
+    }
+    const doc = () => frame.contentDocument
+    const active = () => doc().querySelector('main>section:not([hidden])')
+    const sleep = (n) => new Promise((r) => setTimeout(r, n))
+    let phase = '启动'
+    async function until(test) {
+      const start = Date.now()
+      while (!test()) {
+        if (Date.now() - start > 13000) throw Error('timeout')
+        await sleep(35)
+      }
+    }
+    const button = (label, scope = doc()) =>
+      [...scope.querySelectorAll('button:not([role="radio"])')].find(
+        (x) => x.getClientRects().length && (x.getAttribute('aria-label') || x.textContent.trim()) === label,
+      )
+    async function click(label) {
+      phase = label
+      await until(() => button(label) && !button(label).disabled)
+      button(label).click()
+    }
+    const see = async (text) => {
+      phase = text
+      await until(() => active()?.innerText.includes(text))
+    }
+    async function goHome() {
+      if (frame.width === '360') await click('工具导航')
+      await click('工具总览')
+      await until(() => active()?.querySelectorAll('[data-open]').length === 40)
+    }
+    function fits() {
+      if (doc().documentElement.scrollWidth > frame.contentWindow.innerWidth) throw Error('overflow')
+    }
+    async function openTool(id) {
+      phase = id
+      active()
+        .querySelector('[data-open="' + id + '"]')
+        .click()
+      await until(
+        () => active()?.dataset.page === id && active().querySelector('h1') && active().innerText.length > 12,
+      )
+      const native = active().querySelector('.native')
+      if (native) await until(() => native.querySelector('input,textarea,button,canvas'))
+      await sleep(70)
+      fits()
+    }
+    try {
+      for (const width of [1280, 360]) {
+        frame.width = String(width)
+        frame.src = '/?check=' + width
+        phase = '工具目录'
+        await until(
+          () =>
+            doc()?.location.search === '?check=' + width &&
+            active()?.querySelectorAll('[data-open]').length === 40,
+        )
+        for (const event of ['error', 'unhandledrejection'])
+          frame.contentWindow.addEventListener(event, () => report.errors++)
+        const ids = [...active().querySelectorAll('[data-open]')].map((x) => x.dataset.open)
+        for (const id of ids) {
+          heading.textContent = '测栈 · ' + width + ' 像素 · ' + id + ' · ' + report.opened + '/80'
+          await openTool(id)
+          report.opened++
+          await goHome()
+        }
+        await openTool('data')
+        await see('Danial Heller')
+        await click('校验本条')
+        await see('校验通过')
+        fits()
+        report.flows.push('schema-' + width)
+        await goHome()
+        await openTool('mock')
+        await click('云端 Mock')
+        await click('创建云端地址')
+        await click('确认创建')
+        await see('剩余 100 次')
+        await click('调用一次')
+        await see('SERVICE_BUSY')
+        await click('暂停调用')
+        await click('确认暂停')
+        await see('已暂停调用')
+        await click('恢复调用')
+        await see('剩余 99 次')
+        await click('调用一次')
+        await see('QUEUE_FULL')
+        fits()
+        await click('停用')
+        await click('确认停用')
+        await see('未创建地址')
+        report.flows.push('http-' + width)
+        await goHome()
+        await openTool('markdown')
+        phase = 'Mermaid'
+        await until(() => active().querySelector('.mermaid svg'))
+        fits()
+        report.flows.push('mermaid-' + width)
+        const setValue = (field, value) => {
+          const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field), 'value').set
+          setter.call(field, value)
+          field.dispatchEvent(new frame.contentWindow.Event('input', { bubbles: true }))
+        }
+        setValue(active().querySelector('textarea'), '```mermaid\ninvalid-graph\n```')
+        await see('图表语法有误')
+        if (doc().querySelector('body > div[id^=dmermaid]')) throw Error('diagram residue')
+        await goHome()
+        await openTool('date-calc')
+        const dates = active().querySelectorAll('input[type=date]')
+        setValue(dates[0], '2026-03-08')
+        setValue(dates[1], '2026-03-10')
+        await click('计算日期差')
+        await see('2 天')
+        fits()
+        report.flows.push('calendar-' + width)
+        await goHome()
+        await openTool('base64')
+        setValue(active().querySelector('textarea'), 'AB')
+        await click('编码')
+        await until(() => active().querySelector('textarea[readonly]').value === 'QUI=')
+        await click('生成二维码')
+        phase = '二维码联动'
+        await until(() => active().querySelector('img')?.naturalWidth > 0)
+        if (active().querySelector('textarea').value !== 'QUI=') throw Error('transfer')
+        fits()
+        report.flows.push('base64-qr-' + width)
+        report.widths.push(width)
+      }
+      report.ok = report.errors === 0
+    } catch (e) {
+      report.ok = false
+      report.phase = phase
+      report.reason = e.message.slice(0, 90)
+    }
+    frame.remove()
+    heading.textContent = report.ok
+      ? '测栈 · 本机兼容性检查已通过，可关闭此标签页。'
+      : '测栈 · 检查未通过，位置为 ' + phase
+    await fetch('/result', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(report),
+    })
+  </script>
+</html>

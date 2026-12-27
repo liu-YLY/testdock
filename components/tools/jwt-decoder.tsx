@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { readJson } from '@/lib/strict-json'
 import { SendMenu } from '@/components/ui/send-menu'
 import { useState, memo } from 'react'
@@ -61,7 +62,7 @@ function JwtDecoderInner({ initial, transfer }: any) {
   }
 
   const copyToClipboard = async (text: string, part: string) => {
-    await navigator.clipboard.writeText(text)
+    if (!(await writeClipboard(text))) return
     setCopiedPart(part)
     setTimeout(() => setCopiedPart(''), 2000)
   }

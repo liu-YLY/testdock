@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, useMemo, memo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -112,7 +113,7 @@ function PasswordGeneratorInner() {
   }
 
   const copyPassword = async (pwd: string, index: number | 'single') => {
-    await navigator.clipboard.writeText(pwd)
+    if (!(await writeClipboard(pwd))) return
     setCopied(index)
     setTimeout(() => setCopied(''), 2000)
   }

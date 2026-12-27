@@ -27,10 +27,11 @@ function run(port, script, ...args) {
   mkdirSync('preview', { recursive: true })
   try {
     await Promise.all([
-      run(port, 'run', 'watch8'),
+      run(port, 'run', 'watch8', 'selection9', 'clipboard9', 'regex9'),
       run(port, 'survey').then(() => run(port, 'use')),
+      run(port, 'run', 'calendar9', 'transform9'),
       run(port, 'run', 'batch', 'bridge', 'csv', 'connect'),
-      run(port, 'run', 'privacy', 'transfer', 'journeys', 'external'),
+      run(port, 'run', 'privacy', 'privacy9', 'transfer', 'journeys', 'external'),
       run(port, 'workspace').then(() => run(port, 'run', 'flows6', 'native6', 'images6', 'http7')),
     ])
   } finally {

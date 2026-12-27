@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -22,8 +23,8 @@ function PortCheckGeneratorInner() {
     Python: `python3 -c "import socket; print('Open' if socket.socket().connect_ex(('${host}', ${port})) == 0 else 'Closed')"`,
   }
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text)
+  const copyToClipboard = async (text: string) => {
+    if (!(await writeClipboard(text))) return
     toast.success('命令已复制')
   }
 

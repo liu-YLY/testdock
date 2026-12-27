@@ -1,5 +1,6 @@
 "use client"
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, useEffect, memo } from "react"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -134,9 +135,9 @@ function UnitConverterInner() {
     setInputValue(outputValue)
   }
 
-  const copyToClipboard = () => {
+  const copyToClipboard = async () => {
     if (!outputValue) return
-    navigator.clipboard.writeText(outputValue)
+    if (!(await writeClipboard(outputValue))) return
     toast.success("结果已复制")
   }
 

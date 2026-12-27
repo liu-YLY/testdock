@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { parseSchedule, nextRuns } from '@/lib/cron'
 import { useState, memo } from 'react'
 import { Button } from '@/components/ui/button'
@@ -82,7 +83,7 @@ function CronExpressionInner() {
   }
 
   const copyExpression = async () => {
-    await navigator.clipboard.writeText(cronExpression)
+    if (!(await writeClipboard(cronExpression))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }

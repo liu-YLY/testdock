@@ -1,106 +1,82 @@
-"use client"
+'use client'
 
-import { useState, memo } from "react"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { SegmentedControl } from "@/components/ui/segmented-control"
-import { Calendar, Plus, Minus, Calculator } from "lucide-react"
+import { useEffect, useState, memo } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Calendar, Plus, Minus, Calculator } from 'lucide-react'
 
-type CalculateMode = "diff" | "add" | "subtract"
+type CalculateMode = 'diff' | 'add' | 'subtract'
+
+const today = () => {
+  const local = new Date()
+  return [
+    local.getFullYear(),
+    String(local.getMonth() + 1).padStart(2, '0'),
+    String(local.getDate()).padStart(2, '0'),
+  ].join('-')
+}
+// These inputs are calendar dates. Use a constant-length day, independent of DST.
+const dayAt = (text: string) => new Date(text + 'T00:00:00Z')
+const valid = (text: string) => /^\d{4}-\d{2}-\d{2}$/.test(text) && Number.isFinite(dayAt(text).getTime())
+const formatDate = (text: string) =>
+  valid(text)
+    ? dayAt(text).toLocaleDateString('zh-CN', {
+        year: 'numeric',
+        month: 'long',
+        day: 'numeric',
+        weekday: 'long',
+        timeZone: 'UTC',
+      })
+    : ''
 
 function DateCalculatorInner() {
-  const [mode, setMode] = useState<CalculateMode>("diff")
-
-  // 日期差计算
-  const [startDate, setStartDate] = useState<string>(new Date().toISOString().split("T")[0])
-  const [endDate, setEndDate] = useState<string>(new Date().toISOString().split("T")[0])
-  const [diffResult, setDiffResult] = useState<{
-    days: number
-    hours: number
-    minutes: number
-    seconds: number
-    totalDays: number
-    workdays: number
-  } | null>(null)
-
-  // 日期加减
-  const [baseDate, setBaseDate] = useState<string>(new Date().toISOString().split("T")[0])
-  const [amount, setAmount] = useState<number>(1)
-  const [unit, setUnit] = useState<"days" | "weeks" | "months" | "years">("days")
-  const [addSubResult, setAddSubResult] = useState<string>("")
-
-  // 计算两个日期的差
+  const [mode, setMode] = useState<CalculateMode>('diff')
+  const [startDate, setStartDate] = useState(today)
+  const [endDate, setEndDate] = useState(today)
+  const [diffResult, setDiffResult] = useState<{ days: number; workdays: number } | null>(null)
+  const [baseDate, setBaseDate] = useState(today)
+  const [amount, setAmount] = useState('1')
+  const [unit, setUnit] = useState('days')
+  const [addSubResult, setAddSubResult] = useState('')
+  const [error, setError] = useState('')
+  const validAmount = amount !== '' && Number.isSafeInteger(+amount) && +amount >= 0
+  useEffect(() => {
+    setDiffResult(null)
+    setAddSubResult('')
+    setError('')
+  }, [mode, startDate, endDate, baseDate, amount, unit])
   const calculateDiff = () => {
-    const start = new Date(startDate)
-    const end = new Date(endDate)
-
-    // 重置时间为00:00:00以便准确计算天数
-    start.setHours(0, 0, 0, 0)
-    end.setHours(0, 0, 0, 0)
-
-    const diffMs = end.getTime() - start.getTime()
-    const totalDays = Math.floor(diffMs / (1000 * 60 * 60 * 24))
-    const absDays = Math.abs(totalDays)
-
-    const hours = Math.floor((Math.abs(diffMs) % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60))
-    const minutes = Math.floor((Math.abs(diffMs) % (1000 * 60 * 60)) / (1000 * 60))
-    const seconds = Math.floor((Math.abs(diffMs) % (1000 * 60)) / 1000)
-
-    // 计算工作日（排除周末）
-    let workdays = 0
-    const [earlierDate, laterDate] = start <= end ? [new Date(start), new Date(end)] : [new Date(end), new Date(start)]
-
-    // 逐天遍历计算工作日
-    const currentDate = new Date(earlierDate)
-    while (currentDate <= laterDate) {
-      const dayOfWeek = currentDate.getDay()
-      if (dayOfWeek !== 0 && dayOfWeek !== 6) {
-        workdays++
-      }
-      currentDate.setDate(currentDate.getDate() + 1)
+    const start = +dayAt(startDate),
+      end = +dayAt(endDate)
+    const days = Math.abs(end - start) / 86400000
+    const first = new Date(Math.min(start, end)).getUTCDay()
+    // Include both endpoints in the weekday count, even when the dates are reversed.
+    let workdays = Math.floor((days + 1) / 7) * 5
+    for (let i = 0; i < (days + 1) % 7; i++) {
+      const weekday = (first + i) % 7
+      if (weekday !== 0 && weekday !== 6) workdays++
     }
-
-    setDiffResult({ days: absDays, hours, minutes, seconds, totalDays, workdays })
+    setDiffResult({ days, workdays })
   }
-
-  // 日期加减计算
   const calculateAddSub = () => {
-    const date = new Date(baseDate)
-    const operation = mode === "add" ? 1 : -1
-    const value = amount * operation
-
-    switch (unit) {
-      case "days":
-        date.setDate(date.getDate() + value)
-        break
-      case "weeks":
-        date.setDate(date.getDate() + value * 7)
-        break
-      case "months":
-        date.setMonth(date.getMonth() + value)
-        break
-      case "years":
-        date.setFullYear(date.getFullYear() + value)
-        break
+    const date = dayAt(baseDate)
+    const value = Number(amount) * (mode === 'add' ? 1 : -1)
+    if (unit === 'days' || unit === 'weeks') {
+      date.setUTCDate(date.getUTCDate() + value * (unit === 'weeks' ? 7 : 1))
+    } else {
+      const targetDay = date.getUTCDate()
+      // Move to the last day of the target month before clamping the original day.
+      date.setUTCMonth(date.getUTCMonth() + value * (unit === 'years' ? 12 : 1) + 1, 0)
+      date.setUTCDate(Math.min(targetDay, date.getUTCDate()))
     }
-
-    setAddSubResult(date.toISOString().split("T")[0])
-  }
-
-  const setToday = (setter: (date: string) => void) => {
-    setter(new Date().toISOString().split("T")[0])
-  }
-
-  const formatDate = (dateStr: string) => {
-    const date = new Date(dateStr)
-    return date.toLocaleDateString("zh-CN", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-      weekday: "long",
-    })
+    if (!Number.isFinite(date.getTime()) || date.getUTCFullYear() < 1 || date.getUTCFullYear() > 9999) {
+      setError('计算结果超出日期范围，请使用 0001 至 9999 年。')
+      return
+    }
+    setAddSubResult(date.toISOString().slice(0, 10))
   }
 
   return (
@@ -111,14 +87,14 @@ function DateCalculatorInner() {
         value={mode}
         onValueChange={setMode}
         items={[
-          { value: "diff", label: "日期差计算", icon: Calculator },
-          { value: "add", label: "日期加法", icon: Plus },
-          { value: "subtract", label: "日期减法", icon: Minus },
+          { value: 'diff', label: '日期差计算', icon: Calculator },
+          { value: 'add', label: '日期加法', icon: Plus },
+          { value: 'subtract', label: '日期减法', icon: Minus },
         ]}
       />
 
       {/* Date Diff Calculator */}
-      {mode === "diff" && (
+      {mode === 'diff' && (
         <div className="space-y-4">
           <div className="grid md:grid-cols-2 gap-4">
             <div className="space-y-2">
@@ -126,11 +102,14 @@ function DateCalculatorInner() {
               <div className="flex gap-2">
                 <Input
                   type="date"
+                  aria-label="开始日期"
+                  min="0001-01-01"
+                  max="9999-12-31"
                   value={startDate}
                   onChange={(e) => setStartDate(e.target.value)}
                   className="flex-1"
                 />
-                <Button variant="ghost" size="sm" onClick={() => setToday(setStartDate)}>
+                <Button variant="ghost" size="sm" onClick={() => setStartDate(today())}>
                   今天
                 </Button>
               </div>
@@ -141,45 +120,34 @@ function DateCalculatorInner() {
               <div className="flex gap-2">
                 <Input
                   type="date"
+                  aria-label="结束日期"
+                  min="0001-01-01"
+                  max="9999-12-31"
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="flex-1"
                 />
-                <Button variant="ghost" size="sm" onClick={() => setToday(setEndDate)}>
+                <Button variant="ghost" size="sm" onClick={() => setEndDate(today())}>
                   今天
                 </Button>
               </div>
             </div>
           </div>
 
-          <Button variant="accent" onClick={calculateDiff}>
+          <Button variant="accent" disabled={!valid(startDate) || !valid(endDate)} onClick={calculateDiff}>
             <Calculator />
             计算日期差
           </Button>
 
           {diffResult && (
             <div className="space-y-3">
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                {[
-                  { value: diffResult.days,    label: "天"   },
-                  { value: diffResult.hours,   label: "小时" },
-                  { value: diffResult.minutes, label: "分钟" },
-                  { value: diffResult.seconds, label: "秒"   },
-                ].map(({ value, label }) => (
-                  <div key={label} className="p-4 rounded-lg border border-border bg-secondary/30">
-                    <p className="text-2xl font-bold font-mono text-accent">{value}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{label}</p>
-                  </div>
-                ))}
-              </div>
-
               <div className="p-4 rounded-lg border border-border bg-secondary/30">
                 <div className="grid md:grid-cols-2 gap-2 text-sm">
                   {[
-                    { label: "总计天数", value: `${Math.abs(diffResult.totalDays)} 天` },
-                    { label: "工作日",   value: `${diffResult.workdays} 天` },
-                    { label: "周数",     value: `${(Math.abs(diffResult.totalDays) / 7).toFixed(1)} 周` },
-                    { label: "月数",     value: `${(Math.abs(diffResult.totalDays) / 30).toFixed(1)} 月` },
+                    { label: '总计天数', value: `${diffResult.days} 天` },
+                    { label: '工作日', value: `${diffResult.workdays} 天` },
+                    { label: '周数', value: `${(diffResult.days / 7).toFixed(1)} 周` },
+                    { label: '约合月数', value: `${(diffResult.days / 30).toFixed(1)} 月` },
                   ].map(({ label, value }) => (
                     <div key={label} className="flex items-center justify-between">
                       <span className="text-muted-foreground">{label}</span>
@@ -194,18 +162,21 @@ function DateCalculatorInner() {
       )}
 
       {/* Date Add/Subtract */}
-      {(mode === "add" || mode === "subtract") && (
+      {(mode === 'add' || mode === 'subtract') && (
         <div className="space-y-4">
           <div className="space-y-2">
             <label className="text-xs font-medium tracking-wide text-muted-foreground">基准日期</label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Input
                 type="date"
+                aria-label="基准日期"
+                min="0001-01-01"
+                max="9999-12-31"
                 value={baseDate}
                 onChange={(e) => setBaseDate(e.target.value)}
                 className="w-auto"
               />
-              <Button variant="ghost" size="sm" onClick={() => setToday(setBaseDate)}>
+              <Button variant="ghost" size="sm" onClick={() => setBaseDate(today())}>
                 今天
               </Button>
               <span className="text-xs text-muted-foreground">{formatDate(baseDate)}</span>
@@ -214,17 +185,17 @@ function DateCalculatorInner() {
 
           <div className="space-y-2">
             <label className="text-xs font-medium tracking-wide text-muted-foreground">
-              {mode === "add" ? "增加" : "减少"}
+              {mode === 'add' ? '增加' : '减少'}
             </label>
             <div className="flex items-center gap-2">
               <Input
                 type="number"
                 min={0}
                 value={amount}
-                onChange={(e) => setAmount(parseInt(e.target.value) || 0)}
+                onChange={(e) => setAmount(e.target.value)}
                 className="w-20 font-mono text-center"
               />
-              <Select value={unit} onValueChange={(v) => setUnit(v as any)}>
+              <Select value={unit} onValueChange={setUnit}>
                 <SelectTrigger className="w-24">
                   <SelectValue />
                 </SelectTrigger>
@@ -238,11 +209,16 @@ function DateCalculatorInner() {
             </div>
           </div>
 
-          <Button variant="accent" onClick={calculateAddSub}>
-            {mode === "add" ? <Plus /> : <Minus />}
+          <Button variant="accent" disabled={!valid(baseDate) || !validAmount} onClick={calculateAddSub}>
+            {mode === 'add' ? <Plus /> : <Minus />}
             计算结果
           </Button>
 
+          {(!validAmount || error) && (
+            <p role="alert" className="text-sm text-destructive">
+              {error || '数量须为非负整数。'}
+            </p>
+          )}
           {addSubResult && (
             <div className="p-5 rounded-lg border border-border bg-secondary/30">
               <div className="flex items-center gap-4">
@@ -260,9 +236,9 @@ function DateCalculatorInner() {
 
       {/* Tips */}
       <div className="text-xs text-muted-foreground space-y-1 p-3 rounded-lg bg-accent/10">
-        <p>* 工作日计算自动排除周末（周六、周日）</p>
-        <p>* 月份计算按自然月，可能导致日期调整</p>
-        <p>* 所有计算均基于本地时区</p>
+        <p>日期差按自然日计算。工作日包含首尾日期，只排除周六和周日。</p>
+        <p>按月或年加减时，目标月份没有对应日期就取月末。</p>
+        <p>今天取自本机时区。约合月数按每月 30 天估算。</p>
       </div>
     </div>
   )

@@ -1,5 +1,6 @@
 'use client'
 
+import { writeClipboard } from '@/lib/clipboard'
 import { useState, memo } from 'react'
 import { DecodedActions } from '@/components/ui/decoded-actions'
 import { EncodingActions } from '@/components/ui/encoding-actions'
@@ -30,7 +31,7 @@ function Base64EncoderInner({ initial, transfer }: any) {
   }
 
   const copyOutput = async () => {
-    await navigator.clipboard.writeText(output)
+    if (!(await writeClipboard(output))) return
     setCopied(true)
     setTimeout(() => setCopied(false), 2000)
   }
