@@ -203,6 +203,13 @@ export default {
       return denied()
     const origin = req.headers.get('origin')
     if (origin && origin !== url.origin) return denied()
+    const paused = cloud && env.MOCK_DISABLED === '1'
+    if (
+      paused &&
+      req.method !== 'DELETE' &&
+      !(req.method === 'PATCH' && url.searchParams.get('state') === 'paused')
+    )
+      return error(503, '云端 Mock 已暂停，仍可停用地址或使用本地模拟。')
     if (!(await env.TRAFFIC_LIMIT.limit({ key: 'mock' })).success)
       return limited('请求过于频繁，请稍后重试', 10)
     if (!Number.isSafeInteger(Number(env.MOCK_BUDGET)) || Number(env.MOCK_BUDGET) < 1)

@@ -10,7 +10,7 @@
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "none",
-    "run_worker_first": ["/*", "!/unlock", "!/unlock.js", "!/unlock.css"]
+    "run_worker_first": ["/*", "!/unlock.js", "!/unlock.css"]
   },
   "services": [{ "binding": "MOCK", "service": "testdock-mock" }],
   "ratelimits": [

@@ -1,0 +1,68 @@
+name: TestDock health
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+
+permissions:
+  checks: read
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - name: Verify both Cloudflare builds for main
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout as wait } from 'node:timers/promises'
+          const { GITHUB_SHA, GITHUB_REPOSITORY, GH_TOKEN } = process.env
+          const names = ['Workers Builds: testdock', 'Workers Builds: testdock-mock']
+          for (let n = 0; n < 40; n++) {
+            const response = await fetch('https://api.github.com/repos/'+GITHUB_REPOSITORY+'/commits/'+GITHUB_SHA+'/check-runs', {
+              headers: { Authorization: 'Bearer '+GH_TOKEN }
+            })
+            if (!response.ok) throw Error('Cannot read deployment checks: '+response.status)
+            const { check_runs } = await response.json()
+            const states = names.map(name=>check_runs.find(c=>c.name===name && c.app?.slug==='cloudflare-workers-and-pages'))
+            console.log(states.map((c,i)=>names[i]+' '+(c?.conclusion||c?.status||'waiting')).join(' / '))
+            if (states.some(c=>c?.status==='completed' && c.conclusion!=='success')) throw Error('Deployment failed')
+            if (states.every(c=>c?.conclusion==='success')) process.exit(0)
+            await wait(15000)
+          }
+          throw Error('Deployment checks timed out')
+          JS
+      - name: Verify restricted entry, web assets, Mock and cleanup
+        env:
+          SITE: ${{ secrets.TESTDOCK_SITE_ORIGIN }}
+          PROBE: ${{ secrets.TESTDOCK_PROBE_KEY }}
+        run: |
+          node --input-type=module <<'JS'
+          import { setTimeout as wait } from 'node:timers/promises'
+          const { SITE, PROBE } = process.env
+          if (!SITE || !PROBE || new URL(SITE).origin !== SITE || !SITE.startsWith('https://')) throw Error('Configure the probe secrets')
+          const read = (path, init) => fetch(SITE+path, { ...init, redirect: 'manual', signal: AbortSignal.timeout(10000) })
+          for (let n = 0; n < 3; n++) {
+            try {
+              const entry = await read('/')
+              if (entry.status !== 302 || new URL(entry.headers.get('location'),SITE).href !== SITE+'/unlock') throw Error('entry')
+              const login = await read('/unlock')
+              if (!login.ok || !(await login.text()).includes('id="pass"')) throw Error('login')
+              if ((await read('/api/mock/status')).status !== 403) throw Error('gate')
+              const probe = await read('/unlock', {method:'HEAD',headers:{'X-TestDock-Probe':PROBE}})
+              if (probe.status !== 204) throw Error('backend')
+              console.log('PASS restricted entry, access control, assets, Mock and cleanup')
+              process.exit(0)
+            } catch (e) {
+              console.log(['entry','login','gate','backend'].includes(e.message) ? e.message : 'network')
+              if (n < 2) await wait(15000)
+            }
+          }
+          throw Error('TestDock health check failed')
+          JS

@@ -84,3 +84,19 @@ GitHub App 的安装决定能访问哪些仓库，个人授权决定当前连接
 - 构建失败先确认当前在线版本。异常部署先暂停两边自动构建，检查在途任务。若出现越权风险，先按主机封闭入口。回退受影响的 Worker 到兼容版本，复核绑定与边缘规则，保留 D1。再撤销有问题的 Git 变更，确认主分支修复后恢复构建并核对部署。不要回退到已作废的共享会话机制。
 
 参考 Cloudflare 的 [GitHub App 安装与个人授权](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)、[Workers 角色与权限](https://developers.cloudflare.com/workers/authorization/workers/)、[Workers Builds 配置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)、[分支控制](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) 和 [Wrangler 配置](https://developers.cloudflare.com/workers/wrangler/configuration/)。
+
+## V1.0.4 至 V1.0.5 升级
+
+1. 先在现有 D1 执行 [来源配额表](../server/site/quota.sql)，按[创建保护和巡检](../server/site/README.md#创建保护和巡检)绑定专用 Turnstile。先增加兼容的绑定和空表，再更新应用。回退到 V1.0.3 不需要删除表。
+2. 用密码管理器生成 32 字节随机值，编码成 64 位小写十六进制文本。在 GitHub 仓库 **Settings → Secrets and variables → Actions → New repository secret** 配置 `TESTDOCK_PROBE_KEY` 为该文本、`TESTDOCK_SITE_ORIGIN` 为站点 HTTPS 来源（不带尾斜杠）。只把该文本的 SHA-256 十六进制摘要作为 `PROBE_SHA256` 写入 Web Worker Secret。禁止复用登录口令或管理密钥。
+3. 保持上表两个构建命令。Web 部署前执行类型、会话、来源额度及巡检回归。Mock 部署前运行接口与预算测试。任一任务失败都会阻止对应 Worker 的部署。两边不是原子发布，需要分开检查。
+4. [GitHub Actions 巡检](../.github/workflows/health.yml) 在主分支推送后等待该提交的两个 Cloudflare 检查通过，最长约 10 分钟。每小时第 17 分钟计划巡检一次，也可在 Actions → TestDock health 手动触发。工作流只读检查结果，不需要 Cloudflare 管理令牌。检查 GitHub 个人 Settings → Notifications → Actions 的邮件偏好。工作流失败由 GitHub 通知，独立于 Cloudflare 账号部署邮件。定时任务可能排队，不能作为实时告警。
+5. 受限版检查首页跳转、口令输入框、匿名管理接口拒绝、带专用凭据的验证页 HEAD 请求。后者检查首页资源、会话和配额表、Mock 服务及清理积压，只返回状态码。遇到 503 先检查两端暂停开关、服务绑定和 D1，再检查回收任务。不要把巡检请求头写入日志或问题单。轮换密钥时同步更新两端。
+
+## 公开前的最后一次检查
+
+当前自动部署只构建受限站。公开版在本机用 `pnpm test:public` 验收。它不输出登录资源，使用独立入口 [open.mjs](../server/site/open.mjs)，静态资源由 Cloudflare 直接提供，动态 API 才交给 Worker。公开版保留创建验证、调用密钥、管理密钥与服务预算。
+
+取得正式发布决定后，才可同步调整 Web 构建与部署配置、入口重定向、本站 WAF 和巡检断言。公开构建使用 `TESTDOCK_SITE_ORIGIN` 生成规范地址与分享卡片，构建和生成配置两步都要显式选择 `--public`。切换时先保持主机封闭，核对静态目录和响应头。巡检应改为检查公开首页、受限的管理操作和带专用凭据的 `HEAD /api/health`。保留独立 Mock 主机的密钥限制。验证普通工具不消耗会话读取，云端故障不阻断工具，再开放访问。不要只关闭现有入口规则。
+
+参考 [Turnstile 服务端验证](https://developers.cloudflare.com/turnstile/get-started/server-side-validation/) 和 [GitHub 工作流事件](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows)。

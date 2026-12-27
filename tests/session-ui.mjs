@@ -44,6 +44,40 @@ try {
   await modal.waitFor({ state: 'hidden', timeout: 4000 })
   assert.equal(reads, 3)
   assert((await field.innerText()).includes('kept'))
+  await p.setViewportSize({ width: 360, height: 720 })
+  await p.goto(base + '/#mock')
+  const button = (name) => p.getByRole('button', { name, exact: true }).first()
+  await button('云端 Mock').click()
+  let creates = 0
+  await p.route('**/api/mock/verify', (r) =>
+    r.fulfill({ contentType: 'text/html', body: '<!doctype html><p>Fixture</p>' }),
+  )
+  await p.route('**/api/mock', (r) => {
+    creates++
+    assert.equal(r.request().headers()['x-testdock-challenge'], 'fixture-proof')
+    return r.fulfill({ status: 429, json: { error: '同一网络今天已创建 5 个地址' } })
+  })
+  await button('创建云端地址').click()
+  assert(await button('确认创建').isDisabled())
+  await button('取消').click()
+  assert.equal(creates, 0)
+  await button('创建云端地址').click()
+  const widget = p.frameLocator('iframe[title="Cloudflare 人机验证"]')
+  await widget.locator('p').waitFor()
+  const send = (value) =>
+    widget
+      .locator('p')
+      .evaluate((el, value) => parent.postMessage({ kind: 'mock_create', value }, location.origin), value)
+  await send('')
+  await p.getByText('验证未完成', { exact: false }).waitFor()
+  assert(await button('确认创建').isDisabled())
+  await send('fixture-proof')
+  await button('确认创建').click()
+  await p.getByText('同一网络今天已创建', { exact: false }).waitFor()
+  assert.equal(creates, 1)
+  await button('本地模拟').click()
+  assert.equal(await p.locator('iframe').count(), 0)
+  console.log('PASS create disabled until verified, cancel, failure, quota and local fallback')
   console.log('PASS locked tab, manual recheck, login broadcast and draft continuity')
 } finally {
   await browser.close()

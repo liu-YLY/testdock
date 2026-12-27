@@ -1,15 +1,15 @@
 {
   "name": "testdock",
   "private": true,
-  "version": "1.0.3",
+  "version": "1.0.5",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "build:site": "node server/site/build.mjs",
-    "build:web": "pnpm typecheck && pnpm build:site \"$TESTDOCK_MOCK_ORIGIN\" && node server/prepare-deploy.mjs web",
-    "build:mock": "node --check server/cloud.js && node --check server/worker.js && node server/prepare-deploy.mjs mock",
+    "build:web": "pnpm typecheck && node tests/site.mjs && pnpm build:site \"$TESTDOCK_MOCK_ORIGIN\" && node server/prepare-deploy.mjs web",
+    "build:mock": "node tests/mock-api.mjs && node --check server/cloud.js && node --check server/worker.js && node server/prepare-deploy.mjs mock",
     "preview": "vite preview",
     "preview:cloud": "node server/preview-cloud.mjs",
     "typecheck": "tsc --noEmit",
@@ -18,7 +18,8 @@
     "test:rollback": "node tests/rollback9.mjs",
     "test:idle": "node tests/idle9.mjs",
     "test:load": "node tests/load9.mjs",
-    "test": "node tests/site.mjs && node tests/mock-api.mjs && node tests/budget8.cjs && node tests/check.cjs"
+    "test": "node tests/site.mjs && node tests/mock-api.mjs && node tests/budget8.cjs && node tests/check.cjs",
+    "test:public": "TESTDOCK_SITE_ORIGIN=https://tools.example.org node server/site/build.mjs https://mock.example.org --public && node tests/public-site.mjs"
   },
   "dependencies": {
     "@codemirror/lang-css": "^6.3.1",

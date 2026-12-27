@@ -515,21 +515,56 @@ function App() {
               <>
                 <h3>{pages[page][0]}</h3>
                 <p>{pages[page][3]}</p>
-                <h3>测栈 v{import.meta.env.TESTDOCK_VERSION} · 本次更新</h3>
-                <p>
-                  每次登录创建独立的 8
-                  小时会话。过期后可在新标签页验证并保留草稿。使用合成数据联调，避免在规则中填写真实身份、令牌或个人资料。
-                </p>
+                <div className="about-td">
+                  <h3>
+                    关于测栈 TestDock <small>v{import.meta.env.TESTDOCK_VERSION}</small>
+                  </h3>
+                  <p>一套面向开发与测试的开源工具箱。40 个工具可以共用草稿，从生成测试资料一直做到接口联调。</p>
+                  <div className="project-links">
+                    <a href="https://github.com/liu-YLY/testdock" target="_blank" rel="noopener noreferrer">
+                      查看源码 ↗
+                    </a>
+                    <a
+                      href="https://github.com/liu-YLY/testdock/issues"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      反馈问题 ↗
+                    </a>
+                  </div>
+                  <small>反馈前请移除口令、密钥、真实数据和云端地址。</small>
+                </div>
+                <h3>更新日志</h3>
+                <ul className="td-history">
+                  <li>
+                    <b>1.0.5</b> 增加发布前检查、异常提示与服务监测。
+                  </li>
+                  <li>
+                    <b>1.0.4</b> 创建云端地址需要验证，同一公网 IP 每天可创建 5 个。
+                  </li>
+                  {restricted && (
+                    <li>
+                      <b>1.0.3</b> 登录有效期为 8 小时。过期时保留原标签页，重新验证后可继续编辑。
+                    </li>
+                  )}
+                </ul>
                 <h3>试一条完整流程</h3>
                 <p>
                   生成一份收货人资料，点击「校验本条」后试着删掉邮箱。也可以在接口模拟中连续调用两次，再点击「与上次对比」。
                 </p>
+                <p>使用 ⌘ / Ctrl + K 查找工具。切换工具会保留输入，刷新页面会清空。</p>
+                <h3>隐私与数据保留</h3>
                 <p>
-                  使用 ⌘ / Ctrl + K
-                  查找工具。切换工具会保留输入，刷新页面会清空。本机只保存收藏、快捷操作、导航和主题偏好。接口模拟默认在浏览器中运行。仅主动创建
+                  普通工具在浏览器内处理输入。本机只保存收藏、快捷操作、导航和主题偏好。接口模拟默认在浏览器中运行。仅主动创建
                   HTTP 地址时提交本轮响应规则。云端调用仅记录时间与序号，保留 7 天。规则在地址到期 7
                   天后回收，可提前停用。刷新会丢失密钥，需凭恢复码重新管理。
                 </p>
+                {import.meta.env.TESTDOCK_ORIGIN && (
+                  <p>
+                    云端创建使用 Cloudflare Turnstile 验证。服务端按 UTC 日保存公网 IP
+                    的加密摘要和计数，下一次跨日验证时清除旧计数。请勿使用真实凭据。
+                  </p>
+                )}
                 <h3>发送到其他工具</h3>
                 <p>
                   在结果旁选「发送到」。已有输入时，可先核对替换范围再确认。时间边界从「使用样本」发送，资料整批操作在「导出」中。发送到接口模拟只会预填新场景，保存后才能模拟调用。

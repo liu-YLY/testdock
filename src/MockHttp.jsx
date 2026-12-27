@@ -8,7 +8,7 @@ import './mock.css'
 
 export const cloudOrigin = import.meta.env.TESTDOCK_ORIGIN
 const api = '/api/mock'
-const site = import.meta.env.MODE === 'restricted'
+const site = ['restricted', 'public-site'].includes(import.meta.env.MODE)
 const client = cloudOrigin ? { 'X-TestDock-Client': site ? 'site' : 'preview' } : {}
 const auth = (key) => ({ Authorization: 'Bearer ' + key })
 const endpoint = (id, path) => (cloudOrigin || location.origin) + '/m/' + id + path
@@ -20,7 +20,7 @@ const stamp = (ms) =>
     minute: '2-digit',
     hour12: false,
   })
-async function request(url, method, key, { data, caller, signal } = {}) {
+async function request(url, method, key, { data, caller, signal, proof } = {}) {
   const res = await fetch(url, {
     method,
     signal,
@@ -29,6 +29,7 @@ async function request(url, method, key, { data, caller, signal } = {}) {
     credentials: site ? 'same-origin' : 'omit',
     headers: {
       ...client,
+      ...(proof ? { 'X-TestDock-Challenge': proof } : {}),
       ...(key
         ? { ...auth(key), ...(caller && { 'X-Mock-Caller': caller }) }
         : { 'Content-Type': 'application/json' }),
@@ -143,22 +144,24 @@ export function useHttp(scene, index, run, restore, remote) {
         '确认暂停',
       )
   }
-  function create() {
+  function create(proof) {
     const { method, path } = scene
     const tooBig = run.steps.findIndex((x) => new TextEncoder().encode(x.body).length > bodyLimit)
     if (tooBig >= 0) return message('步骤 ' + (tooBig + 1) + ' 的响应超过 64 KiB。请缩小正文或使用本地模拟。')
+    const submit = () =>
+      execute('创建中…', async () => {
+        const created = await request(api, 'POST', null, { proof, data: { method, path, steps: run.steps } })
+        setUsage(created.usage)
+        patch({ ...created, checked: Date.now() })
+      })
+    if (site) return submit()
     ask(
       cloudOrigin ? '创建云端 HTTP 地址？' : '创建本机 HTTP 地址？',
       (cloudOrigin
         ? '将本轮方法、路径和响应规则上传至 Cloudflare D1。持调用密钥者可从公网调用。'
         : '将本轮方法、路径和响应规则提交到本机服务。') +
         '地址 24 小时有效，最多调用 100 次。记录保留 7 天，规则在到期 7 天后清理。请勿使用敏感数据。',
-      () =>
-        execute('创建中…', async () => {
-          const created = await request(api, 'POST', null, { data: { method, path, steps: run.steps } })
-          setUsage(created.usage)
-          patch({ ...created, checked: Date.now() })
-        }),
+      submit,
       '确认创建',
     )
   }
@@ -266,6 +269,7 @@ export function useHttp(scene, index, run, restore, remote) {
 
 export function HttpPanel({ http, scene }) {
   const { link, busy, error, expired, limit, usage, watch } = http
+  const [verify, setVerify] = useState(false)
   const [recovering, show] = useState(false)
   const [code, input] = useState('')
   const url = link && endpoint(link.id, scene.path)
@@ -278,6 +282,7 @@ export function HttpPanel({ http, scene }) {
   }
   return (
     <div className="http-panel">
+      {verify && <CreateDialog close={() => setVerify(false)} submit={http.create} />}
       {!link ? (
         <>
           <div className="url">
@@ -304,7 +309,12 @@ export function HttpPanel({ http, scene }) {
               >
                 恢复地址
               </B>
-              <B c="primary" i="add" on={http.create} disabled={!!busy || !!http.exhausted || http.offline}>
+              <B
+                c="primary"
+                i="add"
+                on={() => (site ? setVerify(true) : http.create())}
+                disabled={!!busy || !!http.exhausted || http.offline}
+              >
                 {busy || '创建云端地址'}
               </B>
             </div>
@@ -500,5 +510,91 @@ export function WatchBar({ http }) {
         </div>
       )}
     </div>
+  )
+}
+
+function CreateDialog({ close, submit }) {
+  const frame = React.useRef(null)
+  const [proof, setProof] = useState('')
+  const [error, fail] = useState(false)
+  const [attempt, retry] = useState(0)
+  useEffect(() => {
+    const late = setTimeout(() => fail(true), 30000)
+    function receive(event) {
+      if (
+        event.origin !== location.origin ||
+        event.source !== frame.current?.contentWindow ||
+        event.data?.kind !== 'mock_create'
+      )
+        return
+      clearTimeout(late)
+      setProof(event.data.value)
+      fail(!event.data.value)
+    }
+    window.addEventListener('message', receive)
+    return () => {
+      clearTimeout(late)
+      window.removeEventListener('message', receive)
+    }
+  }, [attempt])
+  return (
+    <Dialog title="创建云端 HTTP 地址？" close={close}>
+      <p>确认后将方法、路径和响应规则上传到 Cloudflare D1。请只使用合成数据，不要填写真实令牌或个人资料。</p>
+      <div className="cloud-terms">
+        <span>
+          有效期 <b>24 小时</b>
+        </span>
+        <span>
+          最多 <b>100 次调用</b>
+        </span>
+        <span>
+          同一公网 IP 每天 <b>5 个地址</b>
+        </span>
+      </div>
+      <p>公网调用需密钥。记录保留 7 天，规则到期 7 天后清理。共享网络共用创建额度，UTC 零点重置。</p>
+      <div className="proof">
+        <iframe
+          title="Cloudflare 人机验证"
+          key={attempt}
+          ref={frame}
+          src="/api/mock/verify"
+          width="164"
+          height="146"
+        />
+        <div>
+          {proof ? (
+            <b>验证通过</b>
+          ) : error ? (
+            <>
+              <span role="alert">验证未完成，请重试或使用本地模拟。</span>
+              <B
+                c="flat"
+                on={() => {
+                  fail(false)
+                  retry(attempt + 1)
+                }}
+              >
+                重新验证
+              </B>
+            </>
+          ) : (
+            <span>请完成 Cloudflare 验证。取消不会上传规则。</span>
+          )}
+        </div>
+      </div>
+      <div className="end">
+        <B on={close}>取消</B>
+        <B
+          c="primary"
+          disabled={!proof}
+          on={() => {
+            close()
+            submit(proof)
+          }}
+        >
+          确认创建
+        </B>
+      </div>
+    </Dialog>
   )
 }
