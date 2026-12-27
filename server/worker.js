@@ -1,0 +1,208 @@
+import { parseStrictJson } from '../qa/packages/json-engine/parse.ts'
+import { responses, bodyLimit, callLimit } from '../src/mockRules.js'
+
+import { day, reserve, dailyCreates } from './limits.js'
+const headers = {
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'X-Content-Type-Options': 'nosniff',
+}
+const reply = (status, data) => Response.json(data, { status, headers })
+const error = (status, message) => reply(status, { error: message })
+const denied = () => error(403, '地址不存在或密钥无效')
+const hex = (bytes) => Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+const secret = () => hex(crypto.getRandomValues(new Uint8Array(32)))
+const digest = async (key) =>
+  hex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))))
+
+function limited(error, seconds, usage) {
+  return Response.json(
+    { error, usage },
+    { status: 429, headers: { ...headers, 'Retry-After': String(seconds) } },
+  )
+}
+function exhausted(usage) {
+  return limited(
+    usage.used >= usage.limit
+      ? '今日服务预算已用完，UTC 零点重置。本地模拟仍可用。'
+      : '今日创建已达 ' + dailyCreates + ' 个，请使用已有地址。',
+    Math.max(1, Math.ceil((usage.reset - Date.now()) / 1000)),
+    usage,
+  )
+}
+async function create(req, env) {
+  const db = env.DB
+  if (req.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return error(415, '请提交 JSON')
+  const max = 420000 // 3 × 64 KiB, including JSON string escaping and metadata
+  if (Number(req.headers.get('Content-Length')) > max) return error(413, '配置过大')
+  const raw = await req.arrayBuffer()
+  if (raw.byteLength > max) return error(413, '配置过大')
+  const parsed = parseStrictJson(new TextDecoder().decode(raw))
+  if (!parsed.ok) return error(400, '配置格式有误')
+  const { method, path, steps } = parsed.value ?? {}
+  if (!['GET', 'POST'].includes(method) || typeof path !== 'string' || !/^\/[a-zA-Z0-9_/-]{1,255}$/.test(path))
+    return error(400, '请检查请求方法和路径')
+  if (!Array.isArray(steps) || !steps.length || steps.length > 3) return error(400, '请设置 1–3 个步骤')
+  for (const x of steps) {
+    if (
+      !Number.isInteger(x?.code) ||
+      !Object.hasOwn(responses, x.code) ||
+      !Number.isInteger(x.delay) ||
+      x.delay < 0 ||
+      x.delay > 10000
+    )
+      return error(400, '状态码或延迟有误')
+    if (typeof x.body !== 'string') return error(400, '请填写响应 JSON')
+    const checked = parseStrictJson(x.body, bodyLimit)
+    if (!checked.ok) return error(checked.issue.code === 'byte_limit' ? 413 : 400, checked.issue.message)
+  }
+  const usage = await reserve(env, true)
+  if (usage.blocked) return exhausted(usage)
+  const id = crypto.randomUUID(),
+    manager = secret(),
+    caller = secret(),
+    expires = Date.now() + day
+  const rules = steps.map(({ code, delay, body }) => ({ code, delay, body }))
+  await db
+    .prepare('INSERT INTO mocks(id,manager,caller,method,path,steps,expires) VALUES(?,?,?,?,?,?,?)')
+    .bind(id, await digest(manager), await digest(caller), method, path, JSON.stringify(rules), expires)
+    .run()
+  return reply(201, { id, manager, caller, expires, logs: [], paused: false, usage })
+}
+
+async function manage(env, id, hash, req, params) {
+  const { method } = req
+  const db = env.DB
+  if (method === 'DELETE') {
+    const deleted = await db
+      .prepare('DELETE FROM mocks WHERE id=? AND manager=? RETURNING id')
+      .bind(id, hash)
+      .first()
+    return deleted ? reply(200, { deleted: true }) : denied()
+  }
+  if (method === 'PATCH') {
+    const state = params.get('state')
+    if (!['paused', 'active'].includes(state)) return error(400, '请选择暂停或恢复')
+    const row = await db.prepare('SELECT expires FROM mocks WHERE id=? AND manager=?').bind(id, hash).first()
+    if (!row) return denied()
+    if (row.expires <= Date.now()) return error(410, '地址已过期')
+    const sql =
+      state === 'paused'
+        ? 'INSERT OR IGNORE INTO paused(mock) SELECT id FROM mocks WHERE id=?'
+        : 'DELETE FROM paused WHERE mock=?'
+    await db.prepare(sql).bind(id).run()
+    return reply(200, { paused: state === 'paused' })
+  }
+  const after = params.get('after')
+  if (after !== null && (!/^(0|[1-9]\d*)$/.test(after) || Number(after) > callLimit))
+    return error(400, '调用序号有误')
+  const cutoff = Date.now() - 7 * day
+  const columns = after === null ? 'method,path,steps,expires,caller,' : ''
+  const row = await db
+    .prepare(
+      `SELECT ${columns} EXISTS(SELECT 1 FROM paused WHERE mock=id) AS paused
+    FROM mocks WHERE id=? AND manager=? AND expires>?`,
+    )
+    .bind(id, hash, cutoff)
+    .first()
+  if (!row) return denied()
+  const callerKey = req.headers.get('X-Mock-Caller')
+  if (callerKey && (await digest(callerKey)) !== row.caller) return denied()
+  const usage = await reserve(env)
+  if (usage.blocked) return exhausted(usage)
+  const { results } = await db
+    .prepare('SELECT seq,at FROM calls WHERE mock=? AND seq>? AND at>? ORDER BY seq')
+    .bind(id, Number(after), cutoff)
+    .all()
+  const data = { paused: !!row.paused, logs: results, cutoff, usage }
+  if (after === null)
+    Object.assign(data, {
+      method: row.method,
+      path: row.path,
+      expires: row.expires,
+      steps: JSON.parse(row.steps),
+    })
+  return reply(200, data)
+}
+
+async function invoke(env, id, hash, path, method) {
+  const db = env.DB
+  const rule = await db
+    .prepare(
+      'SELECT steps,expires,method,EXISTS(SELECT 1 FROM paused WHERE mock=id) AS paused FROM mocks WHERE id=? AND caller=? AND path=?',
+    )
+    .bind(id, hash, path)
+    .first()
+  if (!rule) return denied()
+  if (rule.method !== method) return error(405, '请求方法不匹配')
+  const now = Date.now()
+  if (rule.expires <= now) return error(410, '地址已过期')
+  if (rule.paused) return error(423, '地址已暂停，请联系管理者恢复')
+  const usage = await reserve(env)
+  if (usage.blocked) return exhausted(usage)
+  // Allocate and log in one statement. Failed authentication and rejected calls never advance a step.
+  const hit = await db
+    .prepare(
+      `INSERT INTO calls(mock,seq,at)
+    SELECT id, next, ? FROM mocks CROSS JOIN
+      (SELECT coalesce(max(seq),0)+1 AS next FROM calls WHERE mock=?)
+    WHERE id=? AND expires>? AND next<=? AND NOT EXISTS(SELECT 1 FROM paused WHERE mock=id) RETURNING seq`,
+    )
+    .bind(Date.now(), id, id, Date.now(), callLimit)
+    .first()
+  if (!hit) return error(429, '本轮已结束或次数已用完')
+  const steps = JSON.parse(rule.steps)
+  const step = steps[Math.min(hit.seq, steps.length) - 1]
+  if (step.delay) await new Promise((resolve) => setTimeout(resolve, step.delay))
+  return new Response(step.body, {
+    status: step.code,
+    headers: { ...headers, 'X-Mock-Sequence': String(hit.seq) },
+  })
+}
+
+export async function cleanup(db, now = Date.now()) {
+  const cutoff = now - 7 * day
+  await db.batch([
+    db.prepare('DELETE FROM usage_daily WHERE day<?').bind(Math.floor(cutoff / day)),
+    db.prepare('DELETE FROM calls WHERE at<=?').bind(cutoff),
+    db.prepare('DELETE FROM mocks WHERE expires<=?').bind(cutoff),
+  ])
+}
+
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url)
+    if (env.ALLOW_CREATE !== 'local' || !['127.0.0.1', 'localhost'].includes(url.hostname)) return denied()
+    const origin = req.headers.get('origin')
+    if (origin && origin !== url.origin) return denied()
+    if (!(await env.TRAFFIC_LIMIT.limit({ key: 'mock' })).success)
+      return limited('请求过于频繁，请稍后重试', 10)
+    if (!Number.isSafeInteger(Number(env.MOCK_BUDGET)) || Number(env.MOCK_BUDGET) < 1)
+      return error(503, '服务预算配置无效')
+    if (url.pathname === '/api/mock' && req.method === 'POST') {
+      if (!(await env.CREATE_LIMIT.limit({ key: 'create' })).success)
+        return limited('创建过于频繁，请稍后重试', 60)
+      return create(req, env)
+    }
+    const key = /^Bearer ([a-f0-9]{64})$/.exec(req.headers.get('Authorization'))
+    if (!key) return denied()
+    const hash = await digest(key[1])
+    const admin = /^\/api\/mock\/([0-9a-f-]{36})$/.exec(url.pathname)
+    if (admin) {
+      if (!['GET', 'PATCH', 'DELETE'].includes(req.method))
+        return error(405, '管理操作仅支持 GET、PATCH 和 DELETE')
+      const limiter = req.method === 'GET' ? env.READ_LIMIT : env.CONTROL_LIMIT
+      if (!(await limiter.limit({ key: admin[1] + ':' + hash })).success)
+        return limited('管理请求过于频繁，请稍后重试', 60)
+      return manage(env, admin[1], hash, req, url.searchParams)
+    }
+    const call = /^\/m\/([0-9a-f-]{36})(\/.+)$/.exec(url.pathname)
+    if (!call) return error(404, '地址有误')
+    if (!(await env.CALL_LIMIT.limit({ key: call[1] + ':' + hash })).success)
+      return limited('调用过于频繁，请稍后重试', 10)
+    return invoke(env, call[1], hash, call[2], req.method)
+  },
+  scheduled(_event, env) {
+    return cleanup(env.DB)
+  },
+}

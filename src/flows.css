@@ -1,0 +1,270 @@
+#root .send-trigger,
+#root .send-options button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.4;
+  cursor: pointer;
+  color: var(--ink);
+}
+#root .send-trigger {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-height: 32px;
+}
+#root .send-options {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 5px;
+  width: min(224px, calc(100vw - 16px));
+  border: 1px solid var(--line);
+  box-shadow: 0 10px 32px #081e3126;
+  background: var(--paper);
+  border-radius: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+#root .send-options button {
+  padding: 8px 10px;
+  justify-content: space-between;
+  width: 100%;
+  background: transparent;
+  border: 0;
+  min-height: 36px;
+  border-radius: 7px;
+}
+#root .send-options button:hover,
+#root .send-options button:focus-visible,
+#root .send-trigger:hover {
+  background: var(--wash);
+  color: var(--accent);
+}
+#root .send-options svg {
+  color: var(--soft);
+  width: 15px;
+  height: 15px;
+  display: block;
+}
+#root .send-trigger svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+#root .handoff-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#root .handoff-row > small {
+  font-size: 12px;
+  color: var(--soft);
+  margin-right: auto;
+}
+#root .route-label {
+  color: var(--soft);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+#root .extract-box {
+  margin: 0 15px 14px;
+  border-radius: 10px;
+  background: var(--secondary);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+}
+#root .extract-box input {
+  flex: 1;
+  min-width: 125px;
+  font-family: var(--mono);
+}
+#root .extract-box pre {
+  font: 13px/1.65 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: auto;
+  max-height: 215px;
+}
+#root .extract-box [role='alert'] {
+  color: var(--red);
+}
+#root .extract-link {
+  font-size: 12px;
+  padding: 4px 8px;
+  min-height: 28px;
+}
+#root .delta-head,
+#root .report > .bar,
+#root .transfer {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#root .delta-head > .row,
+#root .transfer {
+  flex-wrap: wrap;
+}
+#root .delta-head > .row {
+  margin-left: auto;
+}
+#root .transfer button:last-child {
+  margin-left: 0;
+}
+#root .native .unit-picker {
+  min-height: 34px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+  background: var(--paper);
+  font-size: 13px;
+}
+#root .native .unit-picker option {
+  background: var(--paper);
+}
+#root .result-clock {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  line-height: 1.85;
+}
+@media (max-width: 699px) {
+  #root .send-options button {
+    min-height: 42px;
+  }
+  #root .extract-box {
+    margin: 0 9px 10px;
+  }
+  #root .delta-head > .row {
+    gap: 4px;
+  }
+  #root .delta-head button,
+  #root .delta-head select,
+  #root .transfer button {
+    font-size: 12px;
+  }
+  #root .delta-head button,
+  #root .transfer button {
+    padding-inline: 7px;
+  }
+  #root .delta-head > .row > button:not(.send-trigger) > svg {
+    display: none;
+  }
+  #root .send-trigger {
+    font-size: 12px;
+    padding: 5px 7px;
+  }
+}
+#root .table-json {
+  background: var(--secondary);
+  border-top: 1px solid var(--line);
+  padding: 6px 12px;
+}
+#root .table-json .handoff-row {
+  gap: 4px;
+}
+#root .table-json .flat {
+  padding: 4px 7px;
+  min-height: 30px;
+}
+#root .table-json summary {
+  padding: 4px 0;
+  color: var(--accent);
+  border: 0;
+  background: transparent;
+  min-height: 28px;
+}
+#root .table-json pre {
+  max-height: 150px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  font: 12px/1.6 var(--mono);
+}
+#root .report .bar .handoff-row {
+  gap: 5px;
+}
+#root .native .handoff-row > small,
+#root .nativehead small {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+#root .native .handoff-row > small {
+  flex: 1 1 160px;
+}
+#root .native .cm-mergeView {
+  height: 100%;
+}
+#root .native .cm-mergeViewEditors {
+  height: 100%;
+  overflow: auto;
+}
+#root .native .cm-mergeViewEditor {
+  min-width: 0;
+}
+#root .record-tools {
+  justify-content: flex-end;
+  padding: 6px 13px;
+  border-bottom: 1px solid var(--line);
+}
+#root .delta-head .row select {
+  min-width: 94px;
+}
+#root .extract-box .handoff-row > small {
+  overflow-wrap: anywhere;
+}
+#root .native .result-clock {
+  font-size: 13px;
+}
+@media (max-width: 699px) {
+  #root .table-json .handoff-row > small,
+  #root .extract-box .handoff-row > small,
+  #root .native .handoff-row > small {
+    flex-basis: 100%;
+  }
+  #root .table-json .handoff-row,
+  #root .extract-box .handoff-row {
+    padding: 4px 0;
+  }
+  #root .table-json .send-trigger,
+  #root .extract-box .send-trigger {
+    margin-left: auto;
+  }
+  #root .extract-box form {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+  }
+  #root .extract-box form input {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  #root .extract-box form select {
+    width: 100%;
+  }
+  #root .extract-box form .icon {
+    padding: 5px;
+  }
+  #root .native .handoff-row {
+    gap: 6px;
+  }
+  #root .native .unit-picker {
+    min-width: 76px;
+  }
+  #root .delta-head .row select {
+    min-width: 88px;
+  }
+  #root .native .unit-picker[aria-label='结果时区'] {
+    width: 100%;
+  }
+  #root .native div:has(> input[aria-label='时间戳']) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 5px;
+  }
+}

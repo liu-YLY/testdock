@@ -1,0 +1,337 @@
+'use client'
+
+import { parseSchedule, nextRuns } from '@/lib/cron'
+import { useState, memo } from 'react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Copy, Check, AlertCircle, Info, Clock, ArrowUpDown } from 'lucide-react'
+
+const MINUTE_OPTIONS = ['*', '0', '15', '30', '45', '*/5', '*/15']
+const HOUR_OPTIONS = ['*', '0', '1', '6', '12', '18', '*/2', '*/6']
+const DAY_OPTIONS = ['*', '1', '15', 'L']
+const MONTH_OPTIONS = ['*', '1', '6', '12']
+const WEEK_OPTIONS = ['*', '0', '1', '5', '6']
+
+function CronExpressionInner() {
+  const [minute, setMinute] = useState('*')
+  const [hour, setHour] = useState('*')
+  const [day, setDay] = useState('*')
+  const [month, setMonth] = useState('*')
+  const [week, setWeek] = useState('*')
+  const [customInput, setCustomInput] = useState('')
+  const [copied, setCopied] = useState(false)
+  const [nextExecutions, setNextExecutions] = useState<string[]>([])
+  const [parseError, setParseError] = useState('')
+
+  const cronExpression = `${minute} ${hour} ${day} ${month} ${week}`
+
+  const resetResults = () => {
+    setNextExecutions([])
+    setParseError('')
+  }
+  const parseCron = (expression: string) => {
+    try {
+      const { fields } = parseSchedule(expression)
+      resetResults()
+      setMinute(fields[0])
+      setHour(fields[1])
+      setDay(fields[2])
+      setMonth(fields[3])
+      setWeek(fields[4])
+      setCustomInput('')
+    } catch (e) {
+      setParseError((e as Error).message)
+      setNextExecutions([])
+    }
+  }
+  const calculateNextExecutions = (input: string) => {
+    try {
+      const dates = nextRuns(input)
+      parseCron(input)
+      const format = new Intl.DateTimeFormat('zh-CN', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hourCycle: 'h23',
+        timeZoneName: 'shortOffset',
+      })
+      setNextExecutions(dates.map((d) => format.format(d)))
+    } catch (e) {
+      setParseError((e as Error).message)
+      setNextExecutions([])
+    }
+  }
+  const getDescription = () => {
+    const calendar = day === 'L' ? '最后一天' : day === '*' ? '每天' : '日期 ' + day
+    const weekLabel = week === '*' ? '' : (day === '*' ? '，按星期 ' : ' 或星期 ') + week
+    return (
+      (month === '*' ? '每月' : '月份 ' + month) +
+      ' · ' +
+      calendar +
+      weekLabel +
+      ' · 小时 ' +
+      hour +
+      ' · 分钟 ' +
+      minute
+    )
+  }
+
+  const copyExpression = async () => {
+    await navigator.clipboard.writeText(cronExpression)
+    setCopied(true)
+    setTimeout(() => setCopied(false), 2000)
+  }
+
+  const commonExpressions = [
+    { label: '每分钟执行', value: '* * * * *' },
+    { label: '每小时执行', value: '0 * * * *' },
+    { label: '每天凌晨执行', value: '0 0 * * *' },
+    { label: '每天早上 9 点执行', value: '0 9 * * *' },
+    { label: '每周一早上 9 点执行', value: '0 9 * * 1' },
+    { label: '每月 1 号凌晨执行', value: '0 0 1 * *' },
+    { label: '每 5 分钟执行', value: '*/5 * * * *' },
+    { label: '每 30 分钟执行', value: '*/30 * * * *' },
+    { label: '工作日早上 9 点执行', value: '0 9 * * 1-5' },
+    { label: '每天中午 12 点执行', value: '0 12 * * *' },
+  ]
+
+  return (
+    <div className="space-y-6">
+      {/* Cron 表达式生成器 */}
+      <div className="space-y-4">
+        <h3 className="text-sm font-medium">Cron 表达式生成器</h3>
+        <div className="grid grid-cols-5 gap-3">
+          <div className="space-y-2">
+            <Label className="text-xs">分钟</Label>
+            <Select
+              value={minute}
+              onValueChange={(v) => {
+                resetResults()
+                setMinute(v)
+              }}
+            >
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[...new Set([...MINUTE_OPTIONS, minute])].map((opt) => (
+                  <SelectItem key={opt} value={opt}>
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs">小时</Label>
+            <Select
+              value={hour}
+              onValueChange={(v) => {
+                resetResults()
+                setHour(v)
+              }}
+            >
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[...new Set([...HOUR_OPTIONS, hour])].map((opt) => (
+                  <SelectItem key={opt} value={opt}>
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs">日</Label>
+            <Select
+              value={day}
+              onValueChange={(v) => {
+                resetResults()
+                setDay(v)
+              }}
+            >
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[...new Set([...DAY_OPTIONS, day])].map((opt) => (
+                  <SelectItem key={opt} value={opt}>
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs">月</Label>
+            <Select
+              value={month}
+              onValueChange={(v) => {
+                resetResults()
+                setMonth(v)
+              }}
+            >
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[...new Set([...MONTH_OPTIONS, month])].map((opt) => (
+                  <SelectItem key={opt} value={opt}>
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs">周</Label>
+            <Select
+              value={week}
+              onValueChange={(v) => {
+                resetResults()
+                setWeek(v)
+              }}
+            >
+              <SelectTrigger className="h-9">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {[...new Set([...WEEK_OPTIONS, week])].map((opt) => (
+                  <SelectItem key={opt} value={opt}>
+                    {opt}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+      </div>
+
+      {/* 或者输入自定义表达式 */}
+      <div className="space-y-2">
+        <Label>或者直接输入 Cron 表达式</Label>
+        <div className="flex gap-2">
+          <Input
+            placeholder="例如: 0 9 * * 1-5"
+            value={customInput}
+            onChange={(e) => {
+              resetResults()
+              setCustomInput(e.target.value)
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && customInput) {
+                calculateNextExecutions(customInput)
+              }
+            }}
+            className="font-mono"
+          />
+          <Button variant="accent" onClick={() => calculateNextExecutions(customInput)} disabled={!customInput}>
+            <Clock />
+            解析
+          </Button>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => parseCron(customInput)}
+            disabled={!customInput}
+            title="加载到生成器"
+          >
+            <ArrowUpDown />
+          </Button>
+        </div>
+        <p className="text-xs text-muted-foreground">按 Enter 或点击「解析」同步到生成器，并按本机时区计算。</p>
+      </div>
+
+      {/* 表达式结果 */}
+      <div className="rounded-lg border border-border bg-secondary/30 overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-2 bg-secondary border-b border-border">
+          <span className="text-sm font-medium">当前表达式</span>
+          <div className="flex items-center gap-2">
+            <Button variant="ghost" size="sm" onClick={() => calculateNextExecutions(cronExpression)}>
+              <Clock />
+              计算执行时间
+            </Button>
+            <Button variant="ghost" size="sm" onClick={copyExpression}>
+              {copied ? <Check className="text-signal-ok" /> : <Copy />}
+            </Button>
+          </div>
+        </div>
+        <div className="p-4">
+          <code className="text-lg font-mono">{cronExpression}</code>
+          <p className="text-sm text-muted-foreground mt-3">{getDescription()}</p>
+        </div>
+      </div>
+
+      {/* 未来执行时间列表 */}
+      {nextExecutions.length > 0 && (
+        <div className="rounded-lg border border-border bg-card overflow-hidden">
+          <div className="px-4 py-2 bg-secondary border-b border-border">
+            <span className="text-sm font-medium">未来 {nextExecutions.length} 次执行时间</span>
+          </div>
+          <div className="p-4 space-y-2 max-h-80 overflow-y-auto">
+            {nextExecutions.map((time, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-3 p-2.5 rounded-lg bg-secondary/50 hover:bg-secondary transition-colors"
+              >
+                <span className="flex items-center justify-center w-7 h-7 rounded-full bg-accent/10 text-accent text-xs font-semibold flex-shrink-0">
+                  {index + 1}
+                </span>
+                <span className="font-mono text-sm">{time}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {parseError && (
+        <div className="flex items-start gap-2 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+          <AlertCircle className="h-4 w-4 mt-0.5 flex-shrink-0" />
+          <span>{parseError}</span>
+        </div>
+      )}
+
+      {/* 常用表达式 */}
+      <div className="space-y-3">
+        <h3 className="text-sm font-medium">常用表达式</h3>
+        <div className="grid gap-2">
+          {commonExpressions.map((expr) => (
+            <button
+              key={expr.value}
+              onClick={() => parseCron(expr.value)}
+              className="flex items-center justify-between p-3 rounded-md border border-border hover:bg-secondary/50 hover:border-accent/30 transition-colors duration-150 text-left"
+            >
+              <span className="text-sm">{expr.label}</span>
+              <code className="text-xs font-mono text-muted-foreground">{expr.value}</code>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* 说明 */}
+      <div className="flex items-start gap-2 p-3 rounded-lg bg-accent/10 text-sm">
+        <Info className="h-4 w-4 mt-0.5 flex-shrink-0 text-accent" />
+        <div className="space-y-1 text-muted-foreground">
+          <p>五段式 Cron（分 时 日 月 周） · {Intl.DateTimeFormat().resolvedOptions().timeZone}</p>
+          <p>0、7 都代表周日。日和周同时指定时，满足任意一个即执行。</p>
+          <p className="text-xs">
+            * = 每个时间单位 | */N = 每 N 个时间单位 | 1,2,3 = 列举 | 1-5 = 范围 | L = 最后一天
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export const CronExpression = memo(CronExpressionInner)

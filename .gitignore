@@ -1,0 +1,16 @@
+node_modules/
+dist/
+preview/
+*.log
+*.tsbuildinfo
+.DS_Store
+
+.env
+.env.*
+!.env.example
+.dev.vars*
+.wrangler/
+.mock-state/
+*.sqlite*
+*.pem
+*.key

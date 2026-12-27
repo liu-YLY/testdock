@@ -1,0 +1,108 @@
+module.exports = async ({
+  width,
+  p,
+  nav,
+  q,
+  log,
+  wait,
+  shot,
+  assert,
+  click,
+  see,
+  role,
+  btn,
+  read,
+  select,
+  fill,
+  m,
+  inside,
+}) => {
+  await nav('时间边界')
+  await click('纽约夏令时')
+  await select('时间间隔', '1')
+  await see('01:59:59.999')
+  await see('03:00:00.000')
+  await see('03:00:00.001')
+  await inside(q('.times'))
+  await see('GMT-5 → GMT-4')
+  await shot('dst')
+  await click('边界点')
+  await see('2026-03-08T07:00:00.000Z')
+  await select('复制格式', 'unixMilliseconds')
+  assert.equal(await q('.tline code').nth(1).innerText(), '1772953200000')
+  await q('summary:visible').filter({ hasText: '使用样本' }).click()
+  await click('打开格式化')
+  await see('去校验')
+  await click('去校验')
+  await see('等待 JSON Schema')
+  assert.equal(await read('JSON Schema'), '')
+  assert(await btn('开始校验').isDisabled())
+  await shot('wait-rule')
+  await fill('JSON Schema', '{"type":"array","items":{"type":"object"}}')
+  await click('开始校验')
+  await see('校验通过')
+  await nav('JSON 格式化')
+  await click('去对比')
+  await see('等待 对照 JSON')
+  assert.equal(await read('对照 JSON'), '')
+  assert(await btn('开始对比').isDisabled())
+  await fill('对照 JSON', '[]')
+  await click('开始对比')
+  await see('处差异')
+  await inside(q('.outcome:visible .bar b').first())
+  await nav('接口模拟')
+  await click('校验')
+  await shot('replace')
+  await click('替换并打开')
+  await see('等待 JSON Schema')
+  assert.equal(await read('JSON Schema'), '')
+  await click('沿用上次规则')
+  assert.match(await read('JSON Schema'), /array/)
+  assert.equal(await q('.alert:visible').count(), 0)
+  await click('开始校验')
+  await see('校验未通过')
+  await inside(btn('定位到数据'))
+  if (m) await click('规则')
+  await fill('JSON Schema', '{"type":"object","required":["status"]}')
+  await click('开始校验')
+  await see('请在 properties')
+  await click('定位到规则')
+  await wait(80)
+  assert.equal(await p.evaluate(() => getSelection().toString()), '"status"')
+  await nav('JSON 格式化')
+  if (m) await click('原文')
+  await fill('原始 JSON', '{"note":"demo"}')
+  await click('格式化')
+  await see('去对比')
+  await click('加载示例')
+  await click('撤销示例')
+  assert.equal(await read('原始 JSON'), '{"note":"demo"}')
+  await nav('JSON 对比')
+  await click('加载示例')
+  await see('5 处差异')
+  await click('对比规则')
+  await q('.rule textarea').fill('/status')
+  await click('开始对比')
+  await see('4 处差异')
+  await click('/shipping/postal_code')
+  await wait(80)
+  assert.equal(await p.evaluate(() => getSelection().toString()), '"98101"')
+  await fill('基准 JSON', '{')
+  await click('开始对比')
+  await see('JSON 解析错误')
+  await inside(btn('定位到数据'))
+  await click('定位到数据')
+  await wait(120)
+  await p.keyboard.press('Control+k')
+  await p.getByRole('searchbox').fill('missing-tool-xyz')
+  await q('dialog').getByText('没有找到相关工具').waitFor()
+  await p.getByRole('searchbox').fill('mock')
+  await p.keyboard.press('Enter')
+  await see('订单提交重试')
+  await nav('清空会话')
+  await click('确认清空')
+  await see('快捷操作')
+  await nav('测试资料生成')
+  await see('Danial Heller')
+  log('time, one-sided transfer, explicit reuse, undo, pointer, search, reset')
+}

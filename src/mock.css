@@ -1,0 +1,198 @@
+#root .mode-row,
+#root .http-info,
+#root .http-tip,
+#root .mockhead > .between {
+  flex-wrap: wrap;
+}
+#root .mode-row {
+  margin: 14px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 14px;
+}
+#root .mode-row .tabs {
+  background: var(--bg);
+}
+#root .mode-row .sel {
+  color: var(--accent);
+}
+#root .http-info {
+  margin-top: 14px;
+}
+#root .http-panel p {
+  margin: 4px 0;
+  font-size: 13px;
+  color: var(--soft);
+}
+#root .http-tip,
+#root .http-meter {
+  display: flex;
+  align-items: center;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+#root .http-tip {
+  font-size: 12px;
+  color: var(--soft);
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  padding-top: 8px;
+}
+#root .http-meter b {
+  color: var(--accent);
+}
+#root .http-meter meter {
+  width: 86px;
+  height: 14px;
+}
+#root .http-meter meter::-webkit-meter-optimum-value {
+  background: var(--accent);
+}
+#root .http-panel input {
+  width: 100%;
+  margin: 6px 0 14px;
+}
+#root .http-panel .red {
+  color: var(--red);
+}
+#root .mockhead h2 {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+#root .http-panel .url code {
+  color: var(--ink);
+}
+#root .mockhead .url code {
+  min-width: 0;
+}
+#root .mock-log-title {
+  flex-wrap: wrap;
+}
+@media (max-width: 640px) {
+  #root .http-panel .url {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 5px 10px;
+  }
+  #root .http-panel .url code {
+    grid-row: 2;
+    grid-column: 1/-1;
+  }
+  #root .http-panel .url :last-child {
+    justify-self: end;
+  }
+  #root .http-panel .actions {
+    gap: 5px;
+  }
+  #root .http-panel button {
+    font-size: 12px;
+    padding-inline: 7px;
+  }
+  #root .http-tip {
+    gap: 2px;
+  }
+  #root .http-meter meter {
+    width: 60px;
+  }
+  #root .mockhead .actions {
+    flex-wrap: wrap;
+  }
+  #root .mockhead .between {
+    gap: 6px;
+  }
+}
+#root .service-budget,
+#root .watch-bar,
+#root .watch-bar > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+#root .service-budget {
+  font-size: 12px;
+  color: var(--soft);
+  margin-top: 10px;
+}
+#root .service-budget b {
+  color: var(--ink);
+  margin-left: 4px;
+}
+#root .service-budget strong {
+  color: var(--red);
+}
+#root .watch-bar {
+  justify-content: space-between;
+  gap: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--paper);
+  margin: 0 0 12px;
+  padding: 11px 16px;
+  font-size: 13px;
+}
+#root .watch-bar.running {
+  background: var(--wash);
+  border-color: var(--accent);
+}
+#root .watch-bar strong {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+#root .watch-bar .actions {
+  gap: 7px;
+}
+#root .watch-bar select {
+  width: auto;
+}
+#root .watch-bar small {
+  font-size: 12px;
+  color: var(--soft);
+}
+#root .watch-bar.paused small {
+  flex-basis: 100%;
+}
+@media (max-width: 720px) {
+  #root .watch-bar {
+    padding: 11px 12px;
+  }
+  #root .watch-bar .actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+  #root .watch-bar small {
+    flex-basis: 100%;
+  }
+  #root .service-budget {
+    gap: 4px 10px;
+  }
+}
+@media (max-width: 640px) {
+  #root .http-meter + .actions:has(button:nth-child(4)) {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  #root .http-meter + .actions:has(button:nth-child(4)) button {
+    border: 1px solid var(--line);
+    min-height: 38px;
+  }
+  #root .http-tip span {
+    max-width: 100%;
+  }
+}
+#root .service-budget .usage-help summary {
+  color: var(--accent);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  min-height: 24px;
+  font-size: 12px;
+}
+#root .usage-help[open] {
+  flex-basis: 100%;
+}
+#root .service-budget .usage-help p {
+  max-width: 68ch;
+  font-size: 12px;
+}

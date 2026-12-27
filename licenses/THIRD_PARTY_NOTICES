@@ -1,0 +1,13 @@
+Oh My Tools (liangliangyy) · MIT
+https://github.com/liangliangyy/oh-my-tools/tree/cdb7f2b10f193efe06e84656981ed05b19528b57
+Local modifications include the shell, tool registry, QA modules and editors.
+
+GeoNames postal samples (US / DE / FR) — CC BY 4.0
+Attribution: GeoNames (https://www.geonames.org/)
+License: https://creativecommons.org/licenses/by/4.0/
+Version: geonames-postal-2026-11-11-v1; retrieved 2026-11-11.
+The source snapshot date was not provided. Each country pack contains 2,000 rows.
+Modified: select postal/place/admin1 fields, convert blanks to null, add source
+line IDs, deterministic region-stratified sampling and UTF-8 JSON conversion.
+Raw archives are not distributed. No deliverability or completeness guarantee.
+Sources and checksums are included in qa/datasets/geonames-postal-v1/metadata.json.

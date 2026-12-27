@@ -1,0 +1,60 @@
+{
+  "datasetVersion": "geonames-postal-2026-11-11-v1",
+  "processingVersion": "postal-fields-v1",
+  "samplingVersion": "admin1-round-robin-sha256-v1",
+  "sampleLimitPerCountry": 2000,
+  "source": "GeoNames postal code data",
+  "attribution": "GeoNames (www.geonames.org)",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "sourceReadmeUrl": "https://download.geonames.org/export/zip/readme.txt",
+  "modifications": "Selected postal/place/admin1 fields; blank admin1 values become null; source line IDs added; region-stratified deterministic samples, sorted and converted to UTF-8 JSON. No geographic values invented.",
+  "samplingNotice": "Equal region turns with stable SHA-256 row ranking; not a geographic or population distribution. Not a nationwide address database or a deliverability check.",
+  "countries": [
+    {
+      "country": "US",
+      "sourceUrl": "https://download.geonames.org/export/zip/US.zip",
+      "sourceArchive": "US.zip",
+      "sourceRetrievedDate": "2026-11-11",
+      "sourceSnapshotDate": null,
+      "sourceRows": 41490,
+      "sourceArchiveSha256": "0a7da672f3441dd51685a3754c4ea2ab77a4322f5f7ecec5b27c4000c0778ac3",
+      "sourceTextSha256": "88495471922bbafb1e982c01aafd1e38038d08dde578be2ec5bbc0f16bf9dc9e",
+      "sourceReadmeSha256": "fff60148da20f4d182859d926518efa5b0f3949f3c3273a284901325f1f8f008",
+      "sampleRows": 2000,
+      "sampleRegionCount": 53,
+      "transformedFile": "US.json",
+      "transformedSha256": "c52deb1831ec0a1ed3165855c4921bdde44a904d642a154f9b45db28db9c75d4"
+    },
+    {
+      "country": "DE",
+      "sourceUrl": "https://download.geonames.org/export/zip/DE.zip",
+      "sourceArchive": "DE.zip",
+      "sourceRetrievedDate": "2026-11-11",
+      "sourceSnapshotDate": null,
+      "sourceRows": 23296,
+      "sourceArchiveSha256": "6d83eb626d3f77d1cabbf375e244e93e4aa63ed2b3f3ab930b8fb309228988dd",
+      "sourceTextSha256": "6654a7e6a9ea07a0e26147beb41bf92c5e347f0e9bf96619958e4a348411e16f",
+      "sourceReadmeSha256": "fff60148da20f4d182859d926518efa5b0f3949f3c3273a284901325f1f8f008",
+      "sampleRows": 2000,
+      "sampleRegionCount": 17,
+      "transformedFile": "DE.json",
+      "transformedSha256": "578bb8c3b721975807ecef5788306f89e19121fa5b93418c0a3190513dc3a753"
+    },
+    {
+      "country": "FR",
+      "sourceUrl": "https://download.geonames.org/export/zip/FR.zip",
+      "sourceArchive": "FR.zip",
+      "sourceRetrievedDate": "2026-11-11",
+      "sourceSnapshotDate": null,
+      "sourceRows": 51611,
+      "sourceArchiveSha256": "1a043ae070647c109642c314c990df24aaca2588c0315295aad01d5febe68759",
+      "sourceTextSha256": "c7b4815324ffca87f68323440e06313abc495b827479b4bc3e6f2a8a28ce6101",
+      "sourceReadmeSha256": "fff60148da20f4d182859d926518efa5b0f3949f3c3273a284901325f1f8f008",
+      "sampleRows": 2000,
+      "sampleRegionCount": 14,
+      "transformedFile": "FR.json",
+      "transformedSha256": "b61af1ee2045cd29dee69d2d6a084f62e91aa9d2cddff40ebe2decccb45cac67"
+    }
+  ]
+}

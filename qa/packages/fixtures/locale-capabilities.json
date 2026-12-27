@@ -1,0 +1,282 @@
+{
+  "en_US": {
+    "fallbackChain": [
+      "en_US",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "en",
+      "person.last_name": "en",
+      "person.last_name_pattern": "en_US",
+      "company.name_pattern": "en",
+      "company.legal_entity_type": "en",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "en_US",
+      "location.city_name": "en",
+      "location.city_prefix": "en",
+      "location.city_suffix": "en",
+      "location.state": "en",
+      "location.postcode": "en",
+      "location.street_pattern": "en_US",
+      "location.street_name": "en_US",
+      "location.street_prefix": null,
+      "location.street_suffix": "en",
+      "location.building_number": "en"
+    }
+  },
+  "en_GB": {
+    "fallbackChain": [
+      "en_GB",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "en",
+      "person.last_name": "en",
+      "person.last_name_pattern": "en_GB",
+      "company.name_pattern": "en",
+      "company.legal_entity_type": "en",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "en_GB",
+      "location.city_name": "en",
+      "location.city_prefix": "en_GB",
+      "location.city_suffix": "en_GB",
+      "location.state": "en_GB",
+      "location.postcode": "en_GB",
+      "location.street_pattern": "en_GB",
+      "location.street_name": "en_GB",
+      "location.street_prefix": null,
+      "location.street_suffix": "en_GB",
+      "location.building_number": "en_GB"
+    }
+  },
+  "de": {
+    "fallbackChain": [
+      "de",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "de",
+      "person.last_name": "de",
+      "person.last_name_pattern": "de",
+      "company.name_pattern": "de",
+      "company.legal_entity_type": "de",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "de",
+      "location.city_name": "de",
+      "location.city_prefix": "de",
+      "location.city_suffix": "de",
+      "location.state": "de",
+      "location.postcode": "de",
+      "location.street_pattern": "de",
+      "location.street_name": "de",
+      "location.street_prefix": null,
+      "location.street_suffix": "en",
+      "location.building_number": "de"
+    }
+  },
+  "fr": {
+    "fallbackChain": [
+      "fr",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "fr",
+      "person.last_name": "fr",
+      "person.last_name_pattern": "fr",
+      "company.name_pattern": "fr",
+      "company.legal_entity_type": "fr",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "fr",
+      "location.city_name": "fr",
+      "location.city_prefix": "en",
+      "location.city_suffix": "en",
+      "location.state": "fr",
+      "location.postcode": "fr",
+      "location.street_pattern": "fr",
+      "location.street_name": "en",
+      "location.street_prefix": "fr",
+      "location.street_suffix": "fr",
+      "location.building_number": "fr"
+    }
+  },
+  "es": {
+    "fallbackChain": [
+      "es",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "es",
+      "person.last_name": "es",
+      "person.last_name_pattern": "es",
+      "company.name_pattern": "es",
+      "company.legal_entity_type": "es",
+      "company.adjective": "es",
+      "company.descriptor": "es",
+      "company.noun": "es",
+      "location.city_pattern": "es",
+      "location.city_name": "es",
+      "location.city_prefix": "en",
+      "location.city_suffix": "en",
+      "location.state": "es",
+      "location.postcode": "es",
+      "location.street_pattern": "es",
+      "location.street_name": "en",
+      "location.street_prefix": null,
+      "location.street_suffix": "es",
+      "location.building_number": "es"
+    }
+  },
+  "nl": {
+    "fallbackChain": [
+      "nl",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "nl",
+      "person.last_name": "nl",
+      "person.last_name_pattern": "nl",
+      "company.name_pattern": "en",
+      "company.legal_entity_type": "nl",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "nl",
+      "location.city_name": "en",
+      "location.city_prefix": "nl",
+      "location.city_suffix": "nl",
+      "location.state": "nl",
+      "location.postcode": "nl",
+      "location.street_pattern": "nl",
+      "location.street_name": "en",
+      "location.street_prefix": null,
+      "location.street_suffix": "nl",
+      "location.building_number": "nl"
+    }
+  },
+  "it": {
+    "fallbackChain": [
+      "it",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "it",
+      "person.last_name": "it",
+      "person.last_name_pattern": "it",
+      "company.name_pattern": "it",
+      "company.legal_entity_type": "it",
+      "company.adjective": "it",
+      "company.descriptor": "it",
+      "company.noun": "it",
+      "location.city_pattern": "it",
+      "location.city_name": "it",
+      "location.city_prefix": "it",
+      "location.city_suffix": "it",
+      "location.state": "it",
+      "location.postcode": "it",
+      "location.street_pattern": "it",
+      "location.street_name": "en",
+      "location.street_prefix": null,
+      "location.street_suffix": "it",
+      "location.building_number": "it"
+    }
+  },
+  "en_CA": {
+    "fallbackChain": [
+      "en_CA",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "en",
+      "person.last_name": "en",
+      "person.last_name_pattern": "en_CA",
+      "company.name_pattern": "en",
+      "company.legal_entity_type": "en",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "en_CA",
+      "location.city_name": "en_CA",
+      "location.city_prefix": "en",
+      "location.city_suffix": "en",
+      "location.state": "en_CA",
+      "location.postcode": "en_CA",
+      "location.street_pattern": "en_CA",
+      "location.street_name": "en",
+      "location.street_prefix": null,
+      "location.street_suffix": "en",
+      "location.building_number": "en"
+    }
+  },
+  "en_AU": {
+    "fallbackChain": [
+      "en_AU",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "en_AU",
+      "person.last_name": "en_AU",
+      "person.last_name_pattern": "en_AU",
+      "company.name_pattern": "en",
+      "company.legal_entity_type": "en_AU",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "en_AU",
+      "location.city_name": "en",
+      "location.city_prefix": "en",
+      "location.city_suffix": "en",
+      "location.state": "en_AU",
+      "location.postcode": "en_AU",
+      "location.street_pattern": "en_AU",
+      "location.street_name": "en",
+      "location.street_prefix": null,
+      "location.street_suffix": "en_AU",
+      "location.building_number": "en_AU"
+    }
+  },
+  "ja": {
+    "fallbackChain": [
+      "ja",
+      "en",
+      "base"
+    ],
+    "definitionSources": {
+      "person.first_name": "ja",
+      "person.last_name": "ja",
+      "person.last_name_pattern": "ja",
+      "company.name_pattern": "ja",
+      "company.legal_entity_type": "ja",
+      "company.adjective": "en",
+      "company.descriptor": "en",
+      "company.noun": "en",
+      "location.city_pattern": "ja",
+      "location.city_name": "en",
+      "location.city_prefix": "ja",
+      "location.city_suffix": "ja",
+      "location.state": "ja",
+      "location.postcode": "ja",
+      "location.street_pattern": "ja",
+      "location.street_name": "en",
+      "location.street_prefix": null,
+      "location.street_suffix": "en",
+      "location.building_number": "en"
+    }
+  }
+}
