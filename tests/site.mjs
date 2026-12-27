@@ -70,6 +70,10 @@ try {
   const ping = () => web.fetch(new Request(base + '/unlock', { method: 'HEAD', headers: probe }), healthEnv)
   const healthy = await ping()
   assert.equal(healthy.status, 204)
+  const publicPing = (headers) =>
+    openSite.fetch(new Request(base + '/api/health', { method: 'HEAD', headers }), healthEnv)
+  assert.equal((await publicPing({})).status, 403)
+  assert.equal((await publicPing(probe)).status, 204)
   assert(!healthy.headers.has('set-cookie') && healthy.body === null)
   assert.equal((await run('/auth/session', probe)).status, 401)
   healthEnv.MOCK.fetch = () => Response.json({ overdue: true, usage: { limit: 50 } })
@@ -107,6 +111,11 @@ try {
   const publicRequest = (path, headers = {}, method = 'GET') =>
     openSite.fetch(new Request(base + path, { method, headers }), env)
   assert.equal((await publicRequest('/auth/session')).status, 404)
+  assert.equal(
+    (await publicRequest('/auth/login', { Origin: base, 'X-TestDock-Login': password }, 'POST')).status,
+    404,
+  )
+  assert.equal((await publicRequest('/auth/owner/stats', auth)).status, 403)
   assert.equal((await publicRequest('/api/mock/status', client)).status, 200)
   assert.equal((await publicRequest('/api/mock', client, 'POST')).status, 403)
   assert.equal((await publicRequest('/api/mock/verify', challenge)).status, 200)

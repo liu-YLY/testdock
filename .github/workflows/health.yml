@@ -13,7 +13,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - name: Verify both Cloudflare builds for main
         if: github.event_name == 'push'
@@ -38,7 +38,7 @@ jobs:
           }
           throw Error('Deployment checks timed out')
           JS
-      - name: Verify restricted entry, web assets, Mock and cleanup
+      - name: Verify public site, owner protection, Mock and cleanup
         env:
           SITE: ${{ secrets.TESTDOCK_SITE_ORIGIN }}
           PROBE: ${{ secrets.TESTDOCK_PROBE_KEY }}
@@ -48,20 +48,27 @@ jobs:
           const { SITE, PROBE } = process.env
           if (!SITE || !PROBE || new URL(SITE).origin !== SITE || !SITE.startsWith('https://')) throw Error('Configure the probe secrets')
           const read = (path, init) => fetch(SITE+path, { ...init, redirect: 'manual', signal: AbortSignal.timeout(10000) })
-          for (let n = 0; n < 3; n++) {
+          // During a deployment the custom domain can briefly point at the old access policy.
+          const attempts = process.env.GITHUB_EVENT_NAME === 'push' ? 12 : 3
+          for (let n = 0; n < attempts; n++) {
             try {
               const entry = await read('/')
-              if (entry.status !== 302 || new URL(entry.headers.get('location'),SITE).href !== SITE+'/unlock') throw Error('entry')
-              const login = await read('/unlock')
-              if (!login.ok || !(await login.text()).includes('id="pass"')) throw Error('login')
-              if ((await read('/api/mock/status')).status !== 403) throw Error('gate')
-              const probe = await read('/unlock', {method:'HEAD',headers:{'X-TestDock-Probe':PROBE}})
+              if (entry.status !== 200 || !entry.headers.get('content-type')?.includes('text/html')) throw Error('entry')
+              const html = await entry.text()
+              const script = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+              if (!script || !html.includes('id="root"') || !html.includes('rel="canonical" href="'+SITE+'/"') ||
+                  /noindex/i.test(html + entry.headers.get('x-robots-tag'))) throw Error('metadata')
+              const asset = await read(script)
+              if (!asset.ok || !asset.headers.get('content-type')?.includes('javascript')) throw Error('asset')
+              if ((await read('/auth/owner/stats')).status !== 403 || (await read('/api/mock/status')).status !== 403)
+                throw Error('gate')
+              const probe = await read('/api/health', {method:'HEAD',headers:{'X-TestDock-Probe':PROBE}})
               if (probe.status !== 204) throw Error('backend')
-              console.log('PASS restricted entry, access control, assets, Mock and cleanup')
+              console.log('PASS public site, assets, owner protection, Mock and cleanup')
               process.exit(0)
             } catch (e) {
-              console.log(['entry','login','gate','backend'].includes(e.message) ? e.message : 'network')
-              if (n < 2) await wait(15000)
+              console.log(['entry','metadata','asset','gate','backend'].includes(e.message) ? e.message : 'network')
+              if (n + 1 < attempts) await wait(15000)
             }
           }
           throw Error('TestDock health check failed')

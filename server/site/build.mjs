@@ -45,6 +45,7 @@ if (publish) {
     <meta name="twitter:card" content="summary_large_image">`,
   )
   policy = policy.replace(/  X-Robots-Tag:.*\n/, '').replace('private, max-age', 'public, max-age')
+  await writeFile(outDir + '/_redirects', '/unlock / 302\n/unlock.html / 302\n')
   await writeFile(outDir + '/robots.txt', 'User-agent: *\nDisallow: /api/\nDisallow: /m/\nDisallow: /auth/\n')
 }
 await writeFile(outDir + '/index.html', index)
