@@ -35,9 +35,14 @@ async function create(req, env) {
   if (req.headers.get('Content-Type')?.split(';')[0] !== 'application/json') return error(415, '请提交 JSON')
   const max = 420000 // 3 × 64 KiB, including JSON string escaping and metadata
   if (Number(req.headers.get('Content-Length')) > max) return error(413, '配置过大')
-  const raw = await req.arrayBuffer()
-  if (raw.byteLength > max) return error(413, '配置过大')
-  const parsed = parseStrictJson(new TextDecoder().decode(raw))
+  let size = 0
+  const chunks = []
+  for await (const chunk of req.body ?? []) {
+    size += chunk.byteLength
+    if (size > max) return error(413, '配置过大')
+    chunks.push(chunk)
+  }
+  const parsed = parseStrictJson(await new Blob(chunks).text())
   if (!parsed.ok) return error(400, '配置格式有误')
   const { method, path, steps } = parsed.value ?? {}
   if (!['GET', 'POST'].includes(method) || typeof path !== 'string' || !/^\/[a-zA-Z0-9_/-]{1,255}$/.test(path))
@@ -56,11 +61,15 @@ async function create(req, env) {
     const checked = parseStrictJson(x.body, bodyLimit)
     if (!checked.ok) return error(checked.issue.code === 'byte_limit' ? 413 : 400, checked.issue.message)
   }
+  if (env.ALLOW_CREATE === 'cloud') {
+    const alarm = env.CLEANUP.get(env.CLEANUP.idFromName('retention'))
+    await alarm.fetch('https://cleanup.internal/')
+  }
   const usage = await reserve(env, true)
   if (usage.blocked) return exhausted(usage)
   const id = crypto.randomUUID(),
     manager = secret(),
-    caller = secret(),
+    caller = env.ALLOW_CREATE === 'cloud' ? env.CALL_PREFIX + secret().slice(32) : secret(),
     expires = Date.now() + day
   const rules = steps.map(({ code, delay, body }) => ({ code, delay, body }))
   await db
@@ -129,28 +138,38 @@ async function invoke(env, id, hash, path, method) {
   const db = env.DB
   const rule = await db
     .prepare(
-      'SELECT steps,expires,method,EXISTS(SELECT 1 FROM paused WHERE mock=id) AS paused FROM mocks WHERE id=? AND caller=? AND path=?',
+      `SELECT steps,expires,method,EXISTS(SELECT 1 FROM paused WHERE mock=id) AS paused,
+      EXISTS(SELECT 1 FROM calls WHERE mock=id AND seq=?) AS ended
+      FROM mocks WHERE id=? AND caller=? AND path=?`,
     )
-    .bind(id, hash, path)
+    .bind(callLimit, id, hash, path)
     .first()
   if (!rule) return denied()
   if (rule.method !== method) return error(405, '请求方法不匹配')
   const now = Date.now()
   if (rule.expires <= now) return error(410, '地址已过期')
   if (rule.paused) return error(423, '地址已暂停，请联系管理者恢复')
+  if (rule.ended) return error(429, '本轮次数已用完')
   const usage = await reserve(env)
   if (usage.blocked) return exhausted(usage)
   // Allocate and log in one statement. Failed authentication and rejected calls never advance a step.
   const hit = await db
     .prepare(
       `INSERT INTO calls(mock,seq,at)
-    SELECT id, next, ? FROM mocks CROSS JOIN
-      (SELECT coalesce(max(seq),0)+1 AS next FROM calls WHERE mock=?)
-    WHERE id=? AND expires>? AND next<=? AND NOT EXISTS(SELECT 1 FROM paused WHERE mock=id) RETURNING seq`,
+    SELECT id, next, stamp FROM mocks CROSS JOIN
+      (SELECT coalesce(max(seq),0)+1 AS next, CAST(unixepoch('subsec')*1000 AS INTEGER) AS stamp
+       FROM calls WHERE mock=?)
+    WHERE id=? AND expires>stamp AND next<=? AND NOT EXISTS(SELECT 1 FROM paused WHERE mock=id)
+      AND NOT EXISTS(SELECT 1 FROM calls WHERE mock=id AND seq=next-30 AND at>stamp-10000)
+    RETURNING seq`,
     )
-    .bind(Date.now(), id, id, Date.now(), callLimit)
+    .bind(id, id, callLimit)
     .first()
-  if (!hit) return error(429, '本轮已结束或次数已用完')
+  if (!hit) {
+    const last = await db.prepare('SELECT max(seq) AS seq FROM calls WHERE mock=?').bind(id).first()
+    if (last.seq >= 30 && last.seq < callLimit) return limited('调用过于频繁，请稍后重试', 10)
+    return error(429, '本轮已结束或次数已用完')
+  }
   const steps = JSON.parse(rule.steps)
   const step = steps[Math.min(hit.seq, steps.length) - 1]
   if (step.delay) await new Promise((resolve) => setTimeout(resolve, step.delay))
@@ -172,7 +191,16 @@ export async function cleanup(db, now = Date.now()) {
 export default {
   async fetch(req, env) {
     const url = new URL(req.url)
-    if (env.ALLOW_CREATE !== 'local' || !['127.0.0.1', 'localhost'].includes(url.hostname)) return denied()
+    const cloud = env.ALLOW_CREATE === 'cloud'
+    if (cloud) {
+      if (url.protocol !== 'https:' || url.host !== env.MOCK_HOST || !/^[a-f0-9]{32}$/.test(env.CALL_PREFIX))
+        return denied()
+      if (url.pathname.startsWith('/api/mock')) {
+        const admin = req.headers.get('X-TestDock-Admin')
+        if (!/^[a-f0-9]{64}$/.test(admin) || (await digest(admin)) !== env.ADMIN_SHA256) return denied()
+      } else if (!url.pathname.startsWith('/m/')) return denied()
+    } else if (env.ALLOW_CREATE !== 'local' || !['127.0.0.1', 'localhost'].includes(url.hostname))
+      return denied()
     const origin = req.headers.get('origin')
     if (origin && origin !== url.origin) return denied()
     if (!(await env.TRAFFIC_LIMIT.limit({ key: 'mock' })).success)
@@ -197,6 +225,7 @@ export default {
       return manage(env, admin[1], hash, req, url.searchParams)
     }
     const call = /^\/m\/([0-9a-f-]{36})(\/.+)$/.exec(url.pathname)
+    if (cloud && !key[1].startsWith(env.CALL_PREFIX)) return denied()
     if (!call) return error(404, '地址有误')
     if (!(await env.CALL_LIMIT.limit({ key: call[1] + ':' + hash })).success)
       return limited('调用过于频繁，请稍后重试', 10)

@@ -4,9 +4,11 @@ import { B, Copy, Dialog, Alert, Session, Select } from './shared'
 import { bodyLimit, callLimit } from './mockRules'
 import './mock.css'
 
+export const cloudOrigin = import.meta.env.TESTDOCK_ORIGIN
 const api = '/api/mock'
+const client = cloudOrigin ? { 'X-TestDock-Client': 'preview' } : {}
 const auth = (key) => ({ Authorization: 'Bearer ' + key })
-const endpoint = (id, path) => location.origin + '/m/' + id + path
+const endpoint = (id, path) => (cloudOrigin || location.origin) + '/m/' + id + path
 const stamp = (ms) =>
   new Date(ms).toLocaleString('zh-CN', {
     month: '2-digit',
@@ -22,13 +24,16 @@ async function request(url, method, key, { data, caller, signal } = {}) {
     cache: 'no-store',
     redirect: 'error',
     credentials: 'omit',
-    headers: key
-      ? { ...auth(key), ...(caller && { 'X-Mock-Caller': caller }) }
-      : { 'Content-Type': 'application/json' },
+    headers: {
+      ...client,
+      ...(key
+        ? { ...auth(key), ...(caller && { 'X-Mock-Caller': caller }) }
+        : { 'Content-Type': 'application/json' }),
+    },
     body: data && JSON.stringify(data),
   })
   if (!res.ok && !res.headers.get('Content-Type')?.includes('application/json'))
-    throw Object.assign(Error('服务不可用（HTTP ' + res.status + '），请稍后手动刷新。'), {
+    throw Object.assign(Error('服务不可用（HTTP ' + res.status + '），请稍后重试或切回本地模拟。'), {
       status: res.status,
     })
   if (!res.headers.get('Content-Type')?.includes('application/json'))
@@ -131,8 +136,11 @@ export function useHttp(scene, index, run, restore, remote) {
     const tooBig = run.steps.findIndex((x) => new TextEncoder().encode(x.body).length > bodyLimit)
     if (tooBig >= 0) return message('步骤 ' + (tooBig + 1) + ' 的响应超过 64 KiB。请缩小正文或使用本地模拟。')
     ask(
-      '创建本机 HTTP 地址？',
-      '将本轮方法、路径和响应规则提交到本机服务。地址 24 小时有效，最多调用 100 次。记录保留 7 天，规则在到期 7 天后清理。请勿使用敏感数据。',
+      cloudOrigin ? '创建云端 HTTP 地址？' : '创建本机 HTTP 地址？',
+      (cloudOrigin
+        ? '将本轮方法、路径和响应规则上传至 Cloudflare D1。持调用密钥者可从公网调用。'
+        : '将本轮方法、路径和响应规则提交到本机服务。') +
+        '地址 24 小时有效，最多调用 100 次。记录保留 7 天，规则在到期 7 天后清理。请勿使用敏感数据。',
       () =>
         execute('创建中…', async () => {
           const created = await request(api, 'POST', null, { data: { method, path, steps: run.steps } })
@@ -144,9 +152,9 @@ export function useHttp(scene, index, run, restore, remote) {
   }
   function test() {
     execute('调用中…', async () => {
-      const res = await fetch(endpoint(link.id, scene.path), {
+      const res = await fetch('/m/' + link.id + scene.path, {
         method: scene.method,
-        headers: auth(link.caller),
+        headers: { ...client, ...auth(link.caller) },
         cache: 'no-store',
         credentials: 'omit',
         redirect: 'error',
@@ -250,8 +258,11 @@ export function HttpPanel({ http, scene }) {
           </div>
           <div className="between http-info">
             <div>
-              <b>本机联调</b>
-              <p>仅本机程序可调用。有效期 24 小时，每轮 100 次，每步正文最多 64 KiB。</p>
+              <b>{cloudOrigin ? '云端联调 · Cloudflare' : '本机联调'}</b>
+              <p>
+                {cloudOrigin ? '公网调用需携带密钥。' : '仅本机程序可调用。'}有效期 24 小时，每轮 100
+                次，每步正文最多 64 KiB。
+              </p>
             </div>
             <div className="actions">
               <B
@@ -355,7 +366,7 @@ export function HttpPanel({ http, scene }) {
               http.recover(code.trim())
             }}
           >
-            <p>输入本机服务签发的恢复码，取回规则和近 7 天调用记录。</p>
+            <p>输入{cloudOrigin ? '云端' : '本机服务'}签发的恢复码，取回规则和近 7 天调用记录。</p>
             <input
               aria-label="恢复码"
               type="password"

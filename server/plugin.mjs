@@ -1,5 +1,5 @@
 // Optional same-origin bridge. Serving the static tools never needs a running Worker.
-export function attachMock(server) {
+export function attachMock(server, cloud) {
   let instance
   server.httpServer.once('close', () =>
     instance?.then(
@@ -25,6 +25,7 @@ export function attachMock(server) {
     )
       return reject(403, '仅允许本机同源访问')
     if (process.env.TESTDOCK_MOCK === 'off') return reject(503, 'HTTP Mock 已关闭，本地模拟仍可用')
+    if (cloud && req.headers['x-testdock-client'] !== 'preview') return reject(403, '请从本机预览页操作')
     const creating = req.method === 'POST' && req.url.split('?')[0] === '/api/mock'
     if (!creating && !/^Bearer [a-f0-9]{64}$/.test(req.headers.authorization))
       return reject(403, '请使用有效的密钥')
@@ -50,17 +51,43 @@ export function attachMock(server) {
         }
         init.body = Buffer.concat(chunks)
       } else req.resume()
-      instance ??= import('./local.mjs').then(({ startMock }) => startMock(server.config.mode !== 'test'))
-      const { runtime } = await instance
-      const response = await runtime.dispatchFetch('http://' + req.headers.host + req.url, init)
+      let response
+      if (cloud) {
+        const target = new URL(req.url, cloud.origin)
+        if (target.origin !== cloud.origin || target.pathname !== req.url.split('?')[0])
+          return reject(403, '请求路径有误')
+        delete headers.origin
+        if (target.pathname.startsWith('/api/mock')) headers['x-testdock-admin'] = cloud.admin
+        response = await fetch(target, { ...init, redirect: 'error', signal: AbortSignal.timeout(20000) })
+      } else {
+        instance ??= import('./local.mjs').then(({ startMock }) => startMock(server.config.mode !== 'test'))
+        const { runtime } = await instance
+        response = await runtime.dispatchFetch('http://' + req.headers.host + req.url, init)
+      }
       const bytes = Buffer.from(await response.arrayBuffer())
-      res.writeHead(response.status, Object.fromEntries(response.headers))
+      const output = cloud
+        ? Object.fromEntries(
+            [...response.headers].filter(([name]) =>
+              [
+                'content-type',
+                'cache-control',
+                'retry-after',
+                'x-mock-sequence',
+                'x-content-type-options',
+              ].includes(name),
+            ),
+          )
+        : Object.fromEntries(response.headers)
+      if (cloud) output['x-testdock-origin'] = cloud.origin
+      res.writeHead(response.status, output)
       res.end(bytes)
     } catch {
       server.config.logger.error('Mock service unavailable')
-      res
-        .writeHead(503, { 'Content-Type': 'application/json' })
-        .end(JSON.stringify({ error: '本机 Mock 服务不可用' }))
+      res.writeHead(503, { 'Content-Type': 'application/json' }).end(
+        JSON.stringify({
+          error: cloud ? '无法连接云端 Mock，请检查网络后手动刷新。' : '本机 Mock 服务不可用',
+        }),
+      )
     }
   })
 }

@@ -1,0 +1,18 @@
+{
+  "name": "testdock-mock",
+  "main": "server/cloud.js",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "vars": { "ALLOW_CREATE": "cloud", "MOCK_BUDGET": "5000" },
+  "durable_objects": { "bindings": [{ "name": "CLEANUP", "class_name": "MockCleanup" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["MockCleanup"] }],
+  "ratelimits": [
+    { "name": "TRAFFIC_LIMIT", "namespace_id": "70641001", "simple": { "limit": 180, "period": 10 } },
+    { "name": "CREATE_LIMIT", "namespace_id": "70641002", "simple": { "limit": 10, "period": 60 } },
+    { "name": "READ_LIMIT", "namespace_id": "70641003", "simple": { "limit": 20, "period": 60 } },
+    { "name": "CALL_LIMIT", "namespace_id": "70641004", "simple": { "limit": 30, "period": 10 } },
+    { "name": "CONTROL_LIMIT", "namespace_id": "70641005", "simple": { "limit": 10, "period": 60 } }
+  ]
+}

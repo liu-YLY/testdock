@@ -55,10 +55,20 @@ try {
   assert.equal((await info()).logs.length, 2)
   await request(admin + '?state=active', 200, 'PATCH', manager)
   assert.deepEqual(await call(), { ok: true })
+  // Simulate accepted calls from another edge, outside this process's limiter.
+  await db.batch(
+    Array.from({ length: 27 }, (_, i) =>
+      db.prepare('INSERT INTO calls VALUES(?,?,?)').bind(id, i + 4, Date.now()),
+    ),
+  )
+  const throttled = await call(429)
+  assert.match(throttled.error, /频繁/)
+  assert.equal((await info()).logs.length, 30)
+  await db.prepare('UPDATE calls SET at=at-11000 WHERE mock=?').bind(id).run()
   // Seed earlier calls outside the burst under test.
   await db.batch(
-    Array.from({ length: 89 }, (_, i) =>
-      db.prepare('INSERT INTO calls(mock,seq,at) VALUES (?,?,?)').bind(id, i + 4, Date.now()),
+    Array.from({ length: 62 }, (_, i) =>
+      db.prepare('INSERT INTO calls(mock,seq,at) VALUES (?,?,?)').bind(id, i + 31, Date.now() - 11000),
     ),
   )
   const results = await Promise.all(

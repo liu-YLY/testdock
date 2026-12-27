@@ -3,7 +3,15 @@ import { defineConfig } from 'vite'
 import { fileURLToPath } from 'node:url'
 const local = (path: string) => fileURLToPath(new URL(path, import.meta.url))
 export default defineConfig({
-  plugins: [{ name: 'testdock-mock', configureServer: attachMock, configurePreviewServer: attachMock }],
+  plugins: [
+    {
+      name: 'testdock-mock',
+      configureServer: attachMock,
+      configurePreviewServer(server) {
+        if (server.config.mode !== 'cloud') attachMock(server)
+      },
+    },
+  ],
   resolve: {
     alias: {
       '@': local('.'),

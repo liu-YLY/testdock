@@ -1,13 +1,14 @@
 {
   "name": "testdock",
   "private": true,
-  "version": "0.9.0",
+  "version": "1.0.0",
   "type": "module",
   "packageManager": "pnpm@10.33.0",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "preview:cloud": "node server/preview-cloud.mjs",
     "typecheck": "tsc --noEmit",
     "test:compat": "node tests/compat9.mjs",
     "test:rollback": "node tests/rollback9.mjs",

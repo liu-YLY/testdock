@@ -16,7 +16,7 @@ import {
   ReturnLink,
   Session,
 } from './shared'
-import { useHttp, HttpPanel, WatchBar } from './MockHttp'
+import { useHttp, HttpPanel, WatchBar, cloudOrigin } from './MockHttp'
 import { responses } from './mockRules'
 const step = (code, delay, body) => ({ code, delay, body: json(body) })
 function scene(name, method, path, steps, n = 0) {
@@ -342,7 +342,7 @@ export default function Mock({ incoming, mark }) {
   })
   return (
     <>
-      <Title id="mock" status={remote ? '本机 HTTP' : '本地模拟'}>
+      <Title id="mock" status={remote ? (cloudOrigin ? '云端 HTTP' : '本机 HTTP') : '本地模拟'}>
         <ReturnLink item={incoming} />
         <B i="menu" on={() => M('pick')}>
           切换场景
@@ -372,7 +372,15 @@ export default function Mock({ incoming, mark }) {
         </div>
         <div className="between mode-row">
           <Tabs opts={{ local: '本地模拟', http: '云端 Mock' }} v={mode} on={setMode} />
-          <small>{remote ? '本机预览 · 不可从公网访问' : link ? '本轮另有 HTTP 地址' : '仅浏览器内运行'}</small>
+          <small>
+            {remote
+              ? cloudOrigin
+                ? '公网地址 · 密钥调用'
+                : '本机预览 · 不可从公网访问'
+              : link
+                ? '本轮另有 HTTP 地址'
+                : '仅浏览器内运行'}
+          </small>
         </div>
         {remote ? (
           <HttpPanel key={index + '-' + s.run} scene={s} http={http} />
@@ -483,7 +491,9 @@ export default function Mock({ incoming, mark }) {
           {remote
             ? link
               ? '暂无记录。发出 HTTP 请求后，点击「刷新记录」。'
-              : '创建地址后，可从本机终端或接口客户端发起请求。'
+              : cloudOrigin
+                ? '创建地址后，可复制 cURL 在外部客户端调用。'
+                : '创建地址后，可从本机终端或接口客户端发起请求。'
             : '还没有记录，点击「模拟调用一次」查看响应。'}
         </div>
       )}
