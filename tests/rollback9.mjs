@@ -7,7 +7,7 @@ import { join } from 'node:path'
 import { build, preview } from 'vite'
 import assert from 'node:assert/strict'
 
-const baseline = 'f9e396f92be58e4daff006dc76f3019b613a96e4'
+const baseline = '04c25e6197ca19c50a134ce6517b6da291f9899d'
 const candidateVersion = JSON.parse(await readFile('package.json', 'utf8')).version
 const project = process.cwd()
 const sandbox = await mkdtemp(join(tmpdir(), 'testdock-rollback-'))
@@ -109,11 +109,11 @@ try {
     await symlink(join(project, 'node_modules'), join(dir, 'node_modules'), 'dir')
     await symlink(state, join(dir, '.mock-state'), 'dir')
   }
-  await stage(previous, '1.0.0', 1)
+  await stage(previous, '1.0.2', 1)
   await stage(candidate, candidateVersion, 2)
-  assert.notEqual(html.get('1.0.0'), html.get(candidateVersion))
+  assert.notEqual(html.get('1.0.2'), html.get(candidateVersion))
   await stage(candidate, candidateVersion, null, true)
-  await stage(previous, '1.0.0', 3)
+  await stage(previous, '1.0.2', 3)
   console.log('PASS rollback original assets, state, sequence and quota')
 } finally {
   process.chdir(project)

@@ -489,3 +489,42 @@
 #root .site-exit:hover {
   background: var(--wash);
 }
+
+#root .td-session {
+  max-width: min(420px, calc(100vw - 32px));
+  padding: 26px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  color: var(--ink);
+  background: var(--paper);
+}
+#root .td-session::backdrop {
+  background: #102b36;
+}
+#root .td-session h2 {
+  font-size: 20px;
+  margin: 0 0 12px;
+}
+#root .td-session p {
+  font-size: 14px;
+  color: var(--soft);
+  line-height: 1.7;
+  margin: 10px 0;
+}
+#root .td-session a,
+#root .td-session button {
+  display: block;
+  text-align: center;
+  width: 100%;
+  padding: 10px;
+  margin-top: 10px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+#root .td-session a {
+  background: #00796e;
+  color: white;
+}
+#root .td-session button {
+  border: 1px solid var(--line);
+}

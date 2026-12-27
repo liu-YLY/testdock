@@ -1,0 +1,19 @@
+{
+  "name": "testdock",
+  "main": "server/site/web.mjs",
+  "compatibility_date": "2025-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": { "enabled": false },
+  "assets": {
+    "directory": "preview/restricted",
+    "binding": "ASSETS",
+    "html_handling": "auto-trailing-slash",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/unlock", "!/unlock.js", "!/unlock.css"]
+  },
+  "services": [{ "binding": "MOCK", "service": "testdock-mock" }],
+  "ratelimits": [
+    { "name": "SIGNIN_LIMIT", "namespace_id": "70641023", "simple": { "limit": 12, "period": 60 } }
+  ]
+}

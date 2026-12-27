@@ -1,6 +1,6 @@
-// Static assets are protected by the site-specific edge rule before asset routing.
-// Only the sign-in page and its stylesheet/script are anonymous.
-const cookieName = '__Host-testdock'
+// The host-specific WAF filters traffic before the Worker. A routing marker is not a session.
+const cookieName = '__Host-td3'
+const lifetime = 8 * 3600
 const headers = {
   'Cache-Control': 'no-store',
   'X-Content-Type-Options': 'nosniff',
@@ -24,22 +24,65 @@ async function digest(text) {
   return Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, '0')).join('')
 }
 
+const loginPage = () => new Response(null, { status: 302, headers: { ...headers, Location: '/unlock' } })
+
+async function signIn(env, previous) {
+  const token = env.SESSION_PREFIX + '.' + crypto.randomUUID() + crypto.randomUUID()
+  const now = Date.now()
+  const db = env.SESSIONS
+  // Reauthentication replaces this browser's session without affecting other devices.
+  await db.batch([
+    db.prepare('DELETE FROM site_sessions WHERE expires<=?').bind(now),
+    db.prepare('DELETE FROM site_sessions WHERE digest=?').bind(previous),
+    db
+      .prepare('INSERT INTO site_sessions (digest,expires) VALUES (?,?)')
+      .bind(await digest(token), now + lifetime * 1000),
+  ])
+  return session(token, lifetime)
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url)
-    if (url.protocol !== 'https:' || url.host !== env.SITE_HOST || !env.SESSION_KEY) return deny()
+    if (url.protocol !== 'https:' || url.host !== env.SITE_HOST || !env.SESSION_PREFIX) return deny()
     const path = url.pathname
     const { method } = req
+    const read = method === 'GET' || method === 'HEAD'
     const origin = req.headers.get('Origin')
-    if (origin ? origin !== url.origin : method !== 'GET') return deny()
-    if (path === '/auth/login' && method === 'POST') {
-      const key = req.headers.get('X-TestDock-Login')
-      if (!key || key.length !== 32 || (await digest(key)) !== env.LOGIN_SHA256) return deny()
-      return session(env.SESSION_KEY, 8 * 3600)
+    if (origin ? origin !== url.origin : !read) return deny()
+    if (read && ['/unlock', '/unlock.css', '/unlock.js'].includes(path)) return env.ASSETS.fetch(req)
+    const field = req.headers
+      .get('Cookie')
+      ?.split(/;\s*/)
+      .find((c) => c.startsWith(cookieName + '='))
+    const token = field?.slice(cookieName.length + 1)
+    const hash = token?.startsWith(env.SESSION_PREFIX + '.') ? await digest(token) : ''
+    const landing = read && (path === '/' || path === '/index.html')
+    try {
+      if (path === '/auth/login' && method === 'POST') {
+        const key = req.headers.get('X-TestDock-Login')
+        if (!key || key.length !== 32 || (await digest(key)) !== env.LOGIN_SHA256) return deny()
+        const allowed = await env.SIGNIN_LIMIT.limit({ key: 'login' })
+        if (!allowed.success) return error(429, '验证过于频繁，请稍后重试。')
+        return await signIn(env, hash)
+      }
+      if (path === '/auth/logout' && method === 'POST') {
+        if (hash) await env.SESSIONS.prepare('DELETE FROM site_sessions WHERE digest=?').bind(hash).run()
+        return session('', 0)
+      }
+      const row =
+        hash &&
+        (await env.SESSIONS.prepare('SELECT expires FROM site_sessions WHERE digest=? AND expires>?')
+          .bind(hash, Date.now())
+          .first())
+      if (!row) return landing ? loginPage() : error(401, '会话已失效，请重新验证。')
+      if (path === '/auth/session' && method === 'GET')
+        return Response.json({ remaining: Math.max(0, row.expires - Date.now()) }, { headers })
+    } catch {
+      return error(503, '会话服务暂不可用，请稍后重试。')
     }
-    const cookies = req.headers.get('Cookie')?.split(/;\s*/) ?? []
-    if (!cookies.includes(cookieName + '=' + env.SESSION_KEY)) return deny()
-    if (path === '/auth/logout' && method === 'POST') return session('', 0)
+    if (read && (landing || path.startsWith('/assets/') || path === '/dependencies.txt'))
+      return env.ASSETS.fetch(req)
 
     const create = path === '/api/mock' && method === 'POST'
     const info = path === '/api/mock/status' && method === 'GET'

@@ -1,3 +1,4 @@
+import { expiredResponse } from './SiteSession'
 import React, { useState, useContext, useEffect } from 'react'
 import { budgetWarning } from './serviceUsage'
 import { useWatch } from './useWatch'
@@ -34,7 +35,7 @@ async function request(url, method, key, { data, caller, signal } = {}) {
     },
     body: data && JSON.stringify(data),
   })
-  if (site && res.status === 403 && !res.headers.get('Content-Type')?.includes('application/json'))
+  if (expiredResponse(res))
     throw Object.assign(Error('访问已受限，请在新标签页重新验证口令。'), { status: 403 })
   if (!res.ok && !res.headers.get('Content-Type')?.includes('application/json'))
     throw Object.assign(Error('服务不可用（HTTP ' + res.status + '），请稍后重试或切回本地模拟。'), {
@@ -170,6 +171,8 @@ export function useHttp(scene, index, run, restore, remote) {
         credentials: site ? 'same-origin' : 'omit',
         redirect: 'error',
       })
+      if (expiredResponse(res))
+        throw Object.assign(Error('请重新验证口令，返回后先刷新记录。'), { status: 401 })
       const seq = res.headers.get('X-Mock-Sequence')
       if (!seq) {
         const value = res.headers.get('Content-Type')?.includes('application/json') ? await res.json() : {}

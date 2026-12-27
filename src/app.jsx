@@ -1,3 +1,4 @@
+import { SiteSession, logout } from './SiteSession'
 import { Active } from './activity'
 import { ThemePicker, useTheme, usePreference, defaults } from './preferences'
 import { Toaster as LegacyToasts } from '@/components/ui/toaster'
@@ -14,13 +15,6 @@ import { I, B, Dialog, Tabs, Title, Find, ReturnLink, Mark, Session } from './sh
 import { Toaster } from 'sonner'
 import { createRoot } from 'react-dom/client'
 const restricted = import.meta.env.MODE === 'restricted'
-const exitTabs =
-  restricted && typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('testdock-exit') : null
-if (exitTabs) exitTabs.onmessage = () => location.replace('/unlock')
-if (restricted)
-  window.addEventListener('pageshow', (event) => {
-    if (event.persisted) location.reload()
-  })
 const Notice = React.lazy(() => import('./Notice'))
 function NativeTool({ id, incoming, mark }) {
   const View = details[id].component
@@ -89,6 +83,7 @@ function WebhookLink({ onClick }) {
   )
 }
 function App() {
+  const [locked, setLocked] = use(false)
   const appearance = useTheme()
   const [shortcuts, setShortcuts] = usePreference('shortcuts', defaults)
   const route = () => {
@@ -347,12 +342,8 @@ function App() {
               '其他已打开的工具箱标签页也会退出。未导出的草稿将丢失。云端地址继续有效，请先停用或保存恢复码。',
               async () => {
                 try {
-                  const res = await fetch('/auth/logout', { method: 'POST', redirect: 'error' })
-                  if (res.ok) {
-                    exitTabs?.postMessage('exit')
-                    location.replace('/unlock')
-                    return
-                  }
+                  await logout()
+                  return
                 } catch {
                   /* Keep drafts when logout cannot reach the site. */
                 }
@@ -436,7 +427,7 @@ function App() {
                     if (k === 'time') dirty.current.add(k)
                   }}
                 >
-                  <Active.Provider value={k === page}>
+                  <Active.Provider value={!locked && k === page}>
                     <React.Suspense fallback={<p role="status">正在打开工具…</p>}>
                       <View
                         id={k}
@@ -526,7 +517,8 @@ function App() {
                 <p>{pages[page][3]}</p>
                 <h3>测栈 v{import.meta.env.TESTDOCK_VERSION} · 本次更新</h3>
                 <p>
-                  云端 Mock 支持受限访问和用量提醒。使用合成数据联调，避免在规则中填写真实身份、令牌或个人资料。
+                  每次登录创建独立的 8
+                  小时会话。过期后可在新标签页验证并保留草稿。使用合成数据联调，避免在规则中填写真实身份、令牌或个人资料。
                 </p>
                 <h3>试一条完整流程</h3>
                 <p>
@@ -565,6 +557,7 @@ function App() {
           </Dialog>
         )}
       </div>
+      {restricted && <SiteSession locked={locked} setLocked={setLocked} />}
     </Session.Provider>
   )
 }
