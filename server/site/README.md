@@ -12,7 +12,7 @@ pnpm build:site https://mock.example.org
 
 - 使用独立的静态资源 Worker，入口为 [web.mjs](web.mjs)。将 `preview/restricted` 作为静态目录。禁用默认域名和版本预览，关闭 SPA 回退。在 assets 配置中绑定 `ASSETS`，设置 `run_worker_first` 为 `["/*","!/unlock.js","!/unlock.css"]`。验证页由 Worker 区分普通访问和受限巡检，登录页的脚本与样式可直接读取。其余工具请求先校验会话。根页面用哈希导航。浏览器的管理请求和页面内试调走同源路径，Web Worker 通过名为 `MOCK` 的服务绑定访问原有 Mock Worker。
 - Web 端普通变量为 `SITE_HOST` 和 `MOCK_HOST`（裸主机名），以及 `LOGIN_SHA256`（对 32 位小写十六进制随机口令的文本取 SHA-256 后得到的十六进制摘要）。用 Worker Secrets 保存已有 `MOCK_ADMIN` 与 32 位十六进制的 `SESSION_PREFIX`。前缀用于边缘初筛，不能单独授权。配置独立的 `SIGNIN_LIMIT` 限流绑定，按节点每 60 秒最多签发 12 次。在专属 D1 执行 [session.sql](session.sql)，绑定为 `SESSIONS`。可复用 Mock 的 D1，不需要额外环境。通用绑定见 [Web 配置模板](cloud.json)。实际数据库 ID、域名、摘要和密钥由部署方管理。
-- 使用生成的 `_headers`。直接上传资源时，将其作为 assets.config._headers 传入，不能作为普通资源文件上传。HTML 禁止缓存和代理改写，带内容指纹的资源仅限浏览器缓存一小时。主页面禁止动态代码求值。仅为本次构建产出的 JSON 计算脚本授予 Ajv 所需权限，并禁止其网络连接和子 Worker。构建找不到唯一匹配的文件时会中止。
+- 使用生成的 `_headers`。直接上传资源时，将其作为 assets.config._headers 传入，不能作为普通资源文件上传。HTML 禁止缓存和代理改写。仅为构建清单中明确列出的指纹文件设置一小时缓存，受限站使用私有缓存。主页面禁止动态代码求值。仅为本次构建产出的 JSON 计算脚本授予 Ajv 所需权限，并禁止其网络连接和子 Worker。构建找不到唯一匹配的文件时会中止。
 - 创建前先在独立站点主机名上无条件阻断。确保占位版本也拒绝访问，再绑定域名。先上传口令页，验证访问控制后再上传工具。仅在主机名严格匹配时应用本站 WAF 规则，不覆盖同区已有规则。
 
 ## 创建保护和巡检

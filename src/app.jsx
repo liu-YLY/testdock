@@ -16,6 +16,31 @@ import { Toaster } from 'sonner'
 import { createRoot } from 'react-dom/client'
 const restricted = import.meta.env.MODE === 'restricted'
 const Notice = React.lazy(() => import('./Notice'))
+const loadFailures = new WeakSet()
+window.addEventListener('vite:preloadError', (event) => loadFailures.add(event.payload))
+
+// A tab may still reference a tool chunk removed by the next deployment.
+// Keep the other mounted tools and their unsaved edits available.
+class ToolBoundary extends React.Component {
+  state = { failed: false }
+  static getDerivedStateFromError(error) {
+    if (!loadFailures.has(error)) throw error
+    return { failed: true }
+  }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return (
+      <div className="empty" role="alert">
+        <h2>工具加载失败</h2>
+        <p>网站可能刚刚更新。请检查网络后在新标签页打开，当前页面的其他工具仍可使用。</p>
+        <a className="btn" href={'/#' + this.props.id} target="_blank" rel="noopener noreferrer">
+          在新标签页打开工具
+        </a>
+      </div>
+    )
+  }
+}
+
 function NativeTool({ id, incoming, mark }) {
   const View = details[id].component
   const { mode, setMode, send } = React.useContext(Session)
@@ -436,13 +461,15 @@ function App() {
                   }}
                 >
                   <Active.Provider value={!locked && k === page}>
-                    <React.Suspense fallback={<p role="status">正在打开工具…</p>}>
-                      <View
-                        id={k}
-                        incoming={mail[k]}
-                        mark={(changed = true) => (changed ? dirty.current.add(k) : dirty.current.delete(k))}
-                      />
-                    </React.Suspense>
+                    <ToolBoundary id={k}>
+                      <React.Suspense fallback={<p role="status">正在打开工具…</p>}>
+                        <View
+                          id={k}
+                          incoming={mail[k]}
+                          mark={(changed = true) => (changed ? dirty.current.add(k) : dirty.current.delete(k))}
+                        />
+                      </React.Suspense>
+                    </ToolBoundary>
                   </Active.Provider>
                 </section>
               )

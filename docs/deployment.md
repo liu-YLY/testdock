@@ -86,6 +86,15 @@ GitHub App 的安装决定能访问哪些仓库，个人授权决定当前连接
 
 参考 Cloudflare 的 [GitHub App 安装与个人授权](https://developers.cloudflare.com/workers/ci-cd/builds/git-integration/github-integration/)、[Workers 角色与权限](https://developers.cloudflare.com/workers/authorization/workers/)、[Workers Builds 配置](https://developers.cloudflare.com/workers/ci-cd/builds/configuration/)、[分支控制](https://developers.cloudflare.com/workers/ci-cd/builds/build-branches/) 和 [Wrangler 配置](https://developers.cloudflare.com/workers/wrangler/configuration/)。
 
+## 发布切换与静态资源缓存
+
+Cloudflare 发布期间，HTML 和脚本可能短暂来自不同版本。旧标签页也可能请求新版已移除的文件。参见 [Cloudflare 的版本差异说明](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/)。
+
+- 保持静态资源优先。HTML、恢复脚本和未匹配的资源使用 `no-store`。不要给整个 `/assets/*` 设置长期缓存，否则缺失文件的 404 也可能被缓存。
+- [构建脚本](../server/site/build.mjs) 遵守 [Cloudflare 的 100 条响应头规则限制](https://developers.cloudflare.com/workers/static-assets/headers/)。默认策略和隔离的 JSON Worker 各占一条，其余按首页依赖优先、文件大小降序分配。明确列出的指纹文件缓存一小时，公开站用 `public`，受限站用 `private`。
+- 公开站初次加载失败时等待两秒，定向重新请求出现 404 的本站静态资源，最多自动刷新一次。用户开始输入、点击或切换工具后不自动刷新。遇到失效的工具链接，在新标签页打开工具，保留原标签页以便复制未保存内容。
+- 发布前运行 `pnpm test:public`。发布后检查首页和入口脚本返回 200，过期的脚本和样式路径返回 404 且带 `no-store`。普通刷新和禁用浏览器缓存时均应能进入资料生成页。检查 Cloudflare 缓存规则是否覆盖了站点响应头。
+
 ## V1.0.4 至 V1.0.5 升级
 
 1. 先在现有 D1 执行 [来源配额表](../server/site/quota.sql)，按[创建保护和巡检](../server/site/README.md#创建保护和巡检)绑定专用 Turnstile。先增加兼容的绑定和空表，再更新应用。回退到 V1.0.3 不需要删除表。
