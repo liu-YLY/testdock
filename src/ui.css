@@ -1399,7 +1399,7 @@ body {
       grid-column: span 1;
     }
     .config button {
-      grid-column: span 2;
+      grid-column: span 1;
       height: 38px;
       width: 100%;
     }
@@ -1948,12 +1948,22 @@ body {
     gap: 6px;
   }
   .foldconfig,
+  .collapseconfig,
   .tooltabs {
     display: none;
   }
   .config {
+    position: relative;
     padding: 16px 20px;
     margin-bottom: 18px;
+  }
+  .config progress {
+    position: absolute;
+    bottom: 4px;
+    left: 14px;
+    width: calc(100% - 28px);
+    height: 4px;
+    margin: 0;
   }
   .rail > .bar {
     padding: 10px 15px;
@@ -2485,6 +2495,12 @@ body {
       width: 100%;
       margin-bottom: 12px;
     }
+    .collapseconfig {
+      display: inline-flex;
+    }
+    .collapseconfig svg {
+      transform: rotate(180deg);
+    }
     .folded {
       display: none;
     }
@@ -2511,7 +2527,7 @@ body {
       font-size: 11px;
     }
     .rail .bar {
-      min-height: 39px;
+      min-height: 42px;
       padding-block: 6px;
     }
     .rail {

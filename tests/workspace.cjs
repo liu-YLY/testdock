@@ -131,18 +131,21 @@ const url = baseURL
     await p.getByText('Danial Heller').first().waitFor()
     await shot('data-dark')
     await q('.config input').fill('1000')
-    // Start then cancel in one task so even a fast worker has no chance to finish.
-    assert.equal(
-      await btn('生成资料').evaluate(async (button) => {
-        button.click()
-        await Promise.resolve()
-        const started = window.jobs
-        button.click()
-        return started
-      }),
-      1,
-    )
+    // Hold one job open long enough to exercise the slow-job controls.
+    await p.evaluate(() => {
+      const post = Worker.prototype.postMessage
+      Worker.prototype.postMessage = function () {
+        Worker.prototype.postMessage = post
+      }
+    })
+    const top = (await q('.profiles').boundingBox()).y
+    await click('生成资料')
+    await q('.config progress').waitFor()
+    assert.equal(await p.evaluate(() => window.jobs), 1)
+    assert.equal((await q('.profiles').boundingBox()).y, top)
+    await click('取消生成')
     await p.waitForFunction(() => window.jobs === 0)
+    await p.getByText('Danial Heller').first().waitFor()
     await btn('生成资料').evaluate(async (button) => {
       button.click()
       await Promise.resolve()

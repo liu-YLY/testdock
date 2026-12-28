@@ -73,11 +73,13 @@ export default function Data() {
     [page, P] = use(0),
     [error, E] = use('')
   let [fold, Fold] = use(false),
+    [slow, setSlow] = use(false),
     [compare, Compare] = use(false),
     [pick, Pick] = use([]),
     rail = ref()
   let worker = useWorker('data', (r) => {
-    if (out) Fold(true)
+    // Commit the random seed with its results, keeping any edits made while generating.
+    O((current) => (current === opt ? configFromMeta(r.meta) : current))
     Compare(false)
     Pick([])
     R(r)
@@ -86,11 +88,20 @@ export default function Data() {
     Q('')
     T('detail')
   })
+  effect(() => {
+    if (!worker.busy) {
+      setSlow(false)
+      return
+    }
+    const timer = setTimeout(() => setSlow(true), 300)
+    return () => clearTimeout(timer)
+  }, [worker.busy])
+  const showProgress = worker.busy && slow
+  const progress = worker.progress
   function generate(opts) {
     try {
       E('')
       let config = createFixtureConfig({ ...opts, seed: Number(opts.seed), quantity: Number(opts.quantity) })
-      O(config)
       worker.run({ jobId: 1, kind: 'generate', config })
     } catch (e) {
       E(e.message)
@@ -181,7 +192,7 @@ export default function Data() {
           <I v="down" />
         </B>
       )}
-      <div className={'box config ' + (fold ? 'folded' : '')}>
+      <div className={'box config ' + (fold ? 'folded' : '')} aria-busy={worker.busy}>
         <label>
           国家 / 地区
           <Select
@@ -219,31 +230,33 @@ export default function Data() {
             onChange={(e) => O({ ...opt, quantity: e.target.value })}
           />
         </label>
+        <B c="collapseconfig" i="down" on={() => Fold(true)}>
+          收起参数
+        </B>
         <B
           c="primary"
-          i={worker.busy ? 'close' : 'again'}
-          on={() =>
-            worker.busy ? worker.cancel() : generate({ ...opt, seed: Math.floor(Math.random() * 1e9) })
-          }
+          i={showProgress ? 'close' : 'again'}
+          aria-disabled={worker.busy && !showProgress}
+          on={() => {
+            if (showProgress) worker.cancel()
+            else if (!worker.busy) generate({ ...opt, seed: Math.floor(Math.random() * 1e9) })
+          }}
         >
-          {worker.busy ? '取消生成' : '生成资料'}
+          {showProgress ? '取消生成' : '生成资料'}
         </B>
+        {showProgress && (
+          <progress
+            aria-label={progress?.phase === 'generating' ? '正在生成资料' : '加载资料'}
+            title={
+              progress?.phase === 'generating'
+                ? `生成中 ${progress.completed} / ${progress.total}`
+                : '加载资料…'
+            }
+            value={progress?.phase === 'generating' ? progress.completed : undefined}
+            max={progress?.total}
+          />
+        )}
       </div>
-      {worker.busy && (
-        <div className="taskline" role="status">
-          {worker.progress?.phase === 'generating' ? (
-            <>
-              生成中 {worker.progress.completed} / {worker.progress.total}
-              <progress value={worker.progress.completed} max={worker.progress.total} />
-            </>
-          ) : (
-            <>
-              加载资料…
-              <progress />
-            </>
-          )}
-        </div>
-      )}
       {(worker.error || error) && <Alert>{worker.error || error}</Alert>}
       {out && (
         <>
@@ -486,6 +499,7 @@ export default function Data() {
               c="primary"
               on={() => {
                 S(false)
+                Fold(false)
                 generate(opt)
               }}
             >

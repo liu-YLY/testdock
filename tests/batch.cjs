@@ -17,6 +17,28 @@ module.exports = async ({
   m,
   inside,
 }) => {
+  // A fresh seed must not shift the previous results while the worker runs or when it finishes.
+  const profiles = q('.profiles')
+  const top = (el) => el.getBoundingClientRect().top + scrollY
+  const before = await profiles.evaluate(top)
+  const previousBatch = await q('.scrolllist').textContent()
+  const during = await btn('生成资料').evaluate(async (button) => {
+    button.click()
+    await Promise.resolve()
+    return {
+      top: document.querySelector('.profiles').getBoundingClientRect().top + scrollY,
+      label: button.textContent,
+      changed: !!document.querySelector('.batch .tag'),
+    }
+  })
+  assert.deepEqual(during, { top: before, label: '生成资料', changed: false })
+  await q('.config[aria-busy=false]').waitFor()
+  assert.notEqual(await q('.scrolllist').textContent(), previousBatch)
+  assert.equal(await profiles.evaluate(top), before)
+  if (m) {
+    await click('收起参数')
+    await q('.foldconfig').click()
+  }
   await select('国家或地区', 'JP')
   await select('资料模板', 'order-customer')
   await q('.config input').fill('30')
@@ -28,8 +50,10 @@ module.exports = async ({
     return require('fs').readFileSync(await d.path(), 'utf8')
   }
   assert.equal(JSON.parse(await get('本批 JSON · 6 条')).length, 6)
+  const detailTop = await q('.personname').evaluate(top)
   await click('生成资料')
   await see('订单金额')
+  assert.equal(Math.round(await q('.personname').evaluate(top)), Math.round(detailTop))
   assert.match(await q('.batch').innerText(), /日本.*30 条/)
   let data = JSON.parse(await get('本批 JSON · 30 条'))
   assert.equal(data.length, 30)
